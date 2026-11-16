@@ -1,0 +1,23 @@
+{
+  "micro": {
+    "ingest_us_per_msg": 3.28125,
+    "query_us": 75.0,
+    "recon_us_per_vehicle_second": 520.8333333333334
+  },
+  "udp": {
+    "offered_dgram_per_s": 20000,
+    "sent": 200000,
+    "received": 200000,
+    "loss_frac": 0.0,
+    "wall_s": 11.014252799999667,
+    "server_cpu_s": 4.203125,
+    "server_cpu_us_per_msg": 21.015625,
+    "datagram_bytes": 28
+  },
+  "platform": {
+    "python": "3.13.1",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+    "cpus": 8
+  }
+}

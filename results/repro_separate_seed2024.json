@@ -1,0 +1,24 @@
+{
+  "sizes_only": {
+    "paper_KL": 5.3192e-06,
+    "paper_delta": 0.001,
+    "repro_KL": 3.756704306055584e-07,
+    "repro_TV": 0.00029239999999998434,
+    "repro_maxabs": 0.0002923999999999982
+  },
+  "intervals_only": {
+    "paper_KL": 1.5549e-05,
+    "paper_delta": 0.0021,
+    "repro_KL": 5.266604065943428e-07,
+    "repro_TV": 0.00029736865445364834,
+    "repro_maxabs": 0.00014302865713722301
+  },
+  "joint_from_separate": {
+    "paper_KL": 0.1093,
+    "paper_delta": 0.0485,
+    "repro_KL": 0.12009732677271309,
+    "repro_TV": 0.14395173702493913,
+    "repro_maxabs": 0.05022588747647658
+  },
+  "S": 4
+}

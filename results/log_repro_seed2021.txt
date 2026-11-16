@@ -1,0 +1,41 @@
+m=1 volkswagen urban     KL paper=2.558e-05 repro=5.886e-06 | delta paper=0.0007 TV=0.0012 max=0.0008 | rate=2.06 Hz | 0.5s
+m=1 volkswagen suburban  KL paper=8.281e-05 repro=4.114e-06 | delta paper=0.0029 TV=0.0008 max=0.0002 | rate=2.76 Hz | 0.6s
+m=1 volkswagen highway   KL paper=3.522e-05 repro=5.531e-06 | delta paper=0.0013 TV=0.0008 max=0.0002 | rate=2.98 Hz | 0.8s
+m=1 volkswagen universal KL paper=4.621e-05 repro=4.075e-06 | delta paper=0.0015 TV=0.0010 max=0.0005 | rate=2.58 Hz | 1.8s
+m=1 renault    urban     KL paper=2.388e-04 repro=6.726e-06 | delta paper=0.0018 TV=0.0013 max=0.0003 | rate=2.37 Hz | 1.8s
+m=1 renault    suburban  KL paper=3.145e-04 repro=5.869e-06 | delta paper=0.0014 TV=0.0013 max=0.0003 | rate=2.36 Hz | 1.8s
+m=1 renault    highway   KL paper=2.046e-04 repro=5.900e-06 | delta paper=0.0018 TV=0.0012 max=0.0003 | rate=2.27 Hz | 1.6s
+m=1 renault    universal KL paper=1.603e-04 repro=6.196e-06 | delta paper=0.0015 TV=0.0013 max=0.0003 | rate=2.35 Hz | 2.0s
+m=5 volkswagen urban     KL paper=2.606e-05 repro=3.820e-06 | delta paper=0.0008 TV=0.0010 max=0.0002 | rate=2.06 Hz | 2.1s
+m=5 volkswagen suburban  KL paper=7.692e-05 repro=9.419e-06 | delta paper=0.0027 TV=0.0015 max=0.0006 | rate=2.76 Hz | 1.8s
+m=5 volkswagen highway   KL paper=4.289e-05 repro=9.185e-06 | delta paper=0.0014 TV=0.0018 max=0.0005 | rate=2.98 Hz | 2.0s
+m=5 volkswagen universal KL paper=4.548e-05 repro=3.138e-05 | delta paper=0.0015 TV=0.0033 max=0.0017 | rate=2.59 Hz | 2.0s
+m=5 renault    urban     KL paper=2.647e-04 repro=1.079e-05 | delta paper=0.0018 TV=0.0014 max=0.0003 | rate=2.37 Hz | 1.9s
+m=5 renault    suburban  KL paper=3.087e-04 repro=6.189e-06 | delta paper=0.0013 TV=0.0013 max=0.0002 | rate=2.36 Hz | 2.2s
+m=5 renault    highway   KL paper=1.687e-04 repro=2.205e-06 | delta paper=0.0017 TV=0.0008 max=0.0002 | rate=2.27 Hz | 1.6s
+m=5 renault    universal KL paper=1.911e-04 repro=8.718e-06 | delta paper=0.0015 TV=0.0014 max=0.0003 | rate=2.34 Hz | 1.9s
+{
+  "sizes_only": {
+    "paper_KL": 5.3192e-06,
+    "paper_delta": 0.001,
+    "repro_KL": 1.8017875463572893e-07,
+    "repro_TV": 0.00021160000000000623,
+    "repro_maxabs": 0.00021160000000000623
+  },
+  "intervals_only": {
+    "paper_KL": 1.5549e-05,
+    "paper_delta": 0.0021,
+    "repro_KL": 8.085734167388736e-06,
+    "repro_TV": 0.0005620595814049616,
+    "repro_maxabs": 0.0004918116439013333
+  },
+  "joint_from_separate": {
+    "paper_KL": 0.1093,
+    "paper_delta": 0.0485,
+    "repro_KL": 0.12010466805814538,
+    "repro_TV": 0.14442198776785914,
+    "repro_maxabs": 0.05031251847439658
+  },
+  "S": 4
+}
+total runtime 29.4s, N_CAM=5000000, seed=2021

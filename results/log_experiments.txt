@@ -1,0 +1,4 @@
+main: 560 runs in 87.1s
+ablation: 560 runs in 50.1s
+sweeps: 1160 runs in 90.8s
+network: 1920 runs in 525.4s

@@ -1,0 +1,359 @@
+"""Fill the @@MARKERS@@ in main.tex with tables/figures generated directly from the result CSVs.
+
+Usage: python build_paper.py <results_dir> <bibitems.tex>
+Reads main.tex (template) and writes main_filled.tex next to it. Every number in the generated
+tables comes from the CSV/JSON files produced by the experiment code; nothing is typed by hand.
+"""
+import json
+import os
+import sys
+
+import pandas as pd
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RES = sys.argv[1]
+TAB = os.path.join(RES, "tables")
+BIB = sys.argv[2]
+
+t = lambda n: pd.read_csv(os.path.join(TAB, n + ".csv"))
+SC = ["highway_cruise", "highway_lanechange", "urban", "real_highway"]
+SCN = {"highway_cruise": "HW cruise", "highway_lanechange": "Lane chg.", "urban": "Urban", "real_highway": "Real HW"}
+
+
+def f(x, d=3):
+    return f"{x:.{d}f}"
+
+
+def pct(x, d=1):
+    return f"{100 * x:.{d}f}"
+
+
+# ------------------------------------------------------------------ reproduction of the base article
+def repro():
+    s = pd.read_csv(os.path.join(RES, "repro_table2_summary.csv"))
+    sep = t("T2_reproduction_separate").set_index("model")
+    rows = []
+    e = lambda x, d=1: f"{x:.{d}e}".replace("e-0", "e-")
+    short = dict(urban="urban", suburban="suburb.", highway="highway", universal="univ.")
+    for _, r in s[s.m == 5].iterrows():
+        rows.append(f"{dict(volkswagen='VW', renault='RN')[r.profile]} & {short[r.scenario]} & {e(r.paper_KL, 2)} & "
+                    f"{e(r.KL_mean)} ({e(r.KL_sd)}) & {r.rate:.2f} & {r['size']:.0f} & {r.bps:.0f} \\\\")
+    j = sep.loc["joint_from_separate"]
+    m1 = s[s.m == 1]; m5 = s[s.m == 5]
+    allk = s.KL_mean
+    txt = rf"""Table~\ref{{tab:repro}} lists the order-5 complete models. The structural result of~\cite{{molina2020cam}}, that separate size and interval models lose their correlation and therefore miss the joint distribution, reproduces within 10\%: the joint PDF implied by the separate models has $D_{{KL}}={j.repro_KL:.4f}$ against the paper's {j.paper_KL:.4f}, and a maximum absolute PDF difference of {j.repro_delta_max:.4f} against the paper's $\delta={j.paper_delta:.4f}$. The complete models match the trace PDFs with $D_{{KL}}$ between {allk.min():.1e} and {allk.max():.1e} over all 16 configurations ({s.paper_KL.min():.1e} to {s.paper_KL.max():.1e} in the paper). Our values are smaller because the published PDFs, unlike the raw traces, already exclude rare message sizes, and because with about 40--50 symbols and $5\times10^6$ samples the expected divergence of a perfect sampler is only a few $10^{{-6}}$. The same generated CAMs give the traffic the CAM rules imply in practice: {m5.rate.min():.2f}--{m5.rate.max():.2f} CAMs/s with mean sizes of {m5['size'].min():.0f}--{m5['size'].max():.0f}\,B, i.e.\ {m5.bps.min():.0f}--{m5.bps.max():.0f}\,B/s of payload per vehicle, and only {pct(m5.p100.min(),0)}--{pct(m5.p100.max(),0)}\% of intervals at the 100\,ms minimum. We use these figures for the fleet estimate in Section~\ref{{sec:results}}.
+
+\begin{{table}}[!t]
+\centering
+\caption{{Reproduction of the CAM models of~\cite{{molina2020cam}} (order $m=5$, $5\times10^6$ CAMs, five seeds; ours: mean (sd)). Rate, size and payload are derived from the generated CAMs.}}
+\label{{tab:repro}}
+\setlength{{\tabcolsep}}{{2.5pt}}
+\footnotesize
+\begin{{tabular}}{{@{{}}llrrrrr@{{}}}}
+\toprule
+OEM & Scen. & $D_{{KL}}$ paper & $D_{{KL}}$ ours & CAM/s & B/CAM & B/s \\
+\midrule
+{chr(10).join(rows)}
+\midrule
+\multicolumn{{7}}{{@{{}}l}}{{Separate models (VW, hwy, $m{{=}}1$), joint $D_{{KL}}$: {j.paper_KL:.4f} paper, {j.repro_KL:.4f} ours}} \\
+\bottomrule
+\end{{tabular}}
+\end{{table}}"""
+    return txt
+
+
+# ------------------------------------------------------------------------------------- main table
+MAIN_ORDER = ["FIX50 (ZOH twin)", "FIX50 (DR twin)", "FIX10", "FIX5", "FIX1", "ETSI CAM (ZOH twin)",
+              "ETSI CAM (DR twin)", "Send-on-delta 0.1 m", "B only (MD trigger)", "A only (DR trigger)", "A+B",
+              "A+C", "B+C", "A+B+C (proposed)"]
+NAME = {"FIX50 (ZOH twin)": "FIX50, ZOH twin (proposal baseline)", "FIX50 (DR twin)": "FIX50, DR twin",
+        "ETSI CAM (ZOH twin)": "ETSI CAM, ZOH twin", "ETSI CAM (DR twin)": "ETSI CAM, DR twin",
+        "Send-on-delta 0.1 m": "Send-on-delta 0.1\\,m", "B only (MD trigger)": "B only (motion-deriv.)",
+        "A only (DR trigger)": "A only (DR trigger)", "A+B+C (proposed)": "\\textbf{A+B+C (ETAT-DT)}"}
+
+
+def main_table():
+    o = t("T4_main_overall").set_index("label")
+    rows = []
+    for k in MAIN_ORDER:
+        r = o.loc[k]
+        line = (f"{NAME.get(k, k)} & {r.msgs_per_s:.2f} & {r.payload_Bps:.1f} & {r.reduction_vs_50Hz_pct:.2f} & "
+                f"{f(r.online_rmse)} & {f(r.online_p95)} & {f(r.online_max)} & {r.offline_rmse:.4f} & "
+                f"{r.offline_max:.4f} & {pct(r.offline_within_0p1, 2)} & {r.offline_inter_rmse:.4f} \\\\")
+        if k == "B only (MD trigger)":
+            rows.append("\\midrule")
+        rows.append(line)
+    return r"""\begin{table*}[!t]
+\centering
+\caption{Main comparison, mean over the four scenarios (LTE-like delay, 1\% loss). Live: real-time twin error at every 50\,Hz sample. Recon.: reconstructed trajectory. Inter.: RMSE on non-transmitted points. Reduction is relative to 50\,Hz. All values measured.}
+\label{tab:main}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+ & & Payload & Reduction & \multicolumn{3}{c}{Live twin error [m]} & \multicolumn{4}{c}{Reconstructed trajectory} \\
+\cmidrule(lr){5-7}\cmidrule(l){8-11}
+System & msg/s & [B/s] & [\%] & RMSE & p95 & max & RMSE [m] & max [m] & $\le$0.1\,m [\%] & Inter. [m] \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table*}"""
+
+
+def scen_table():
+    g = t("T3_main_by_scenario")
+    p = lambda lab, col: [g[(g.label == lab) & (g.scenario == s)][col].iloc[0] for s in SC]
+    rows = []
+    for lab in ["FIX50 (ZOH twin)", "FIX1", "ETSI CAM (DR twin)", "Send-on-delta 0.1 m", "B only (MD trigger)",
+                "A+C", "A+B+C (proposed)"]:
+        rows.append(f"{NAME.get(lab, lab).replace(' (proposal baseline)', '')} & " + " & ".join(f"{v:.2f}" for v in p(lab, "msgs_per_s")) + " \\\\")
+    pr = p("A+B+C (proposed)", "msgs_per_s"); et = p("ETSI CAM (DR twin)", "msgs_per_s")
+    red = p("A+B+C (proposed)", "reduction_vs_50Hz_pct")
+    rows.append("\\midrule")
+    rows.append("ETAT-DT reduction vs 50\\,Hz [\\%] & " + " & ".join(f"{v:.2f}" for v in red) + " \\\\")
+    rows.append("ETAT-DT reduction vs ETSI [\\%] & " + " & ".join(f"{100 * (1 - a / b):.0f}" for a, b in zip(pr, et)) + " \\\\")
+    rows.append("ETAT-DT live p95 [m] & " + " & ".join(f"{v:.3f}" for v in p("A+B+C (proposed)", "online_p95")) + " \\\\")
+    rows.append("ETAT-DT live max [m] & " + " & ".join(f"{v:.3f}" for v in p("A+B+C (proposed)", "online_max")) + " \\\\")
+    rows.append("ETAT-DT recon.\\ RMSE [m] & " + " & ".join(f"{v:.4f}" for v in p("A+B+C (proposed)", "offline_rmse")) + " \\\\")
+    rows.append("ETAT-DT recon.\\ max [m] & " + " & ".join(f"{v:.3f}" for v in p("A+B+C (proposed)", "offline_max")) + " \\\\")
+    rows.append("ETAT-DT recon.\\ $\\le$0.1\\,m [\\%] & " + " & ".join(pct(v, 2) for v in p("A+B+C (proposed)", "offline_within_0p1")) + " \\\\")
+    rows.append("ETAT-DT inter.\\ RMSE [m] & " + " & ".join(f"{v:.4f}" for v in p("A+B+C (proposed)", "offline_inter_rmse")) + " \\\\")
+    sd = t("T3b_main_std")
+    sdp = sd[(sd.label == "A+B+C (proposed)") & (sd.scenario != "real_highway")]
+    note = (f" Across the ten synthetic seeds of each scenario the standard deviation of ETAT-DT's rate is at most "
+            f"{sdp.msgs_per_s.max():.2f} msg/s and of its reconstruction RMSE at most {sdp.offline_rmse.max():.4f}\\,m.")
+    return r"""\begin{table}[!t]
+\centering
+\caption{Message rate [msg/s] per scenario and ETAT-DT details (LTE-like delay, 1\% loss).""" + note + r"""}
+\label{tab:scen}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+System & HW cruise & Lane chg. & Urban & Real HW \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table}"""
+
+
+def causes():
+    a = t("T5_trigger_causes_proposed").set_index("scenario")
+    e = t("T5b_trigger_causes_etsi").set_index("scenario")
+    g = lambda d, s, c: d.loc[s, c] if c in d.columns else 0.0
+    rows = []
+    for s in SC:
+        rows.append(f"{SCN[s]} & {pct(g(e, s, 'cause_pos4m'))} & {pct(g(e, s, 'cause_speed'))} & {pct(g(e, s, 'cause_heading'))} & "
+                    f"{pct(g(e, s, 'cause_heartbeat'))} & {pct(g(a, s, 'cause_dr'))} & {pct(g(a, s, 'cause_md'))} & {pct(g(a, s, 'cause_heartbeat'))} \\\\")
+    return r"""\begin{table}[!t]
+\centering
+\caption{Share of messages by trigger cause [\%] (initial message omitted).}
+\label{tab:causes}
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{ETSI CAM rules} & \multicolumn{3}{c}{ETAT-DT (A+B+C)} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-8}
+Scenario & 4\,m & speed & head. & 1\,s & A (DR) & B (MD) & 1\,s \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table}"""
+
+
+def pareto():
+    o = t("T9_sweeps_overall")
+    def coords(sw, met):
+        s = o[o.sweep == sw].sort_values("msgs_per_s")
+        return " ".join(f"({r.msgs_per_s:.4f},{r[met]:.5f})" for _, r in s.iterrows())
+    e = o[o.sweep == "etsi"].iloc[0]
+    def ax(met, ylabel, title, legend):
+        return rf"""\begin{{axis}}[width=0.49\textwidth, height=5.2cm, xmode=log, ymode=log, xlabel={{messages per second}}, ylabel={{{ylabel}}},
+ title={{{title}}}, grid=major, grid style={{black!12}}, tick label style={{font=\scriptsize}}, label style={{font=\footnotesize}}, title style={{font=\footnotesize\bfseries}},
+ {"legend style={font=\\scriptsize, at={(0.98,0.98)}, anchor=north east, draw=none, fill=white, fill opacity=0.85}," if legend else ""} mark size=1.6pt]
+\addplot[color=cA, mark=*, thick] coordinates {{{coords('fixed', met)}}};
+\addplot[color=cC, mark=square*, thick] coordinates {{{coords('eps_A', met)}}};
+\addplot[color=cB, mark=triangle*, thick] coordinates {{{coords('eps', met)}}};
+\addplot[color=cD, only marks, mark=diamond*, mark size=3pt] coordinates {{({e.msgs_per_s:.4f},{e[met]:.5f})}};
+\addplot[black!50, dashed, domain=0.9:60, samples=2] {{0.1}};
+{"\\legend{Fixed rate 1--50 Hz, A+C ($\\varepsilon$ sweep), A+B+C ($\\varepsilon$ sweep), ETSI CAM rules, 0.1 m}" if legend else ""}
+\end{{axis}}"""
+    return r"""\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}
+""" + ax("online_p95", "live twin error p95 [m]", "(a) Real-time twin", True) + r"""
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+""" + ax("offline_rmse", "reconstruction RMSE [m]", "(b) Reconstructed trajectory", False) + r"""
+\end{tikzpicture}
+\caption{Rate--fidelity trade-off, mean over the four scenarios. $\varepsilon\in\{0.02,0.05,0.1,0.2,0.5,1.0\}$\,m; fixed rates $\{1,2,5,10,25,50\}$\,Hz with a DR twin and Hermite log. Plotted from the measured sweep table.}
+\label{fig:pareto}
+\end{figure*}"""
+
+
+def dtheta():
+    o = t("T9_sweeps_overall")
+    rows = []
+    for v in (0.5, 1.0, 2.0, 4.0, 8.0):
+        b = o[(o.sweep == "dtheta_B") & (o.value == v)].iloc[0]
+        ab = o[(o.sweep == "dtheta_AB") & (o.value == v)].iloc[0]
+        rows.append(f"{v:g} & {b.msgs_per_s:.2f} & {b.online_p95:.3f} & {b.online_max:.3f} & {b.offline_rmse:.4f} & "
+                    f"{ab.msgs_per_s:.2f} & {ab.online_p95:.3f} & {ab.online_max:.3f} \\\\")
+    f50 = o[(o.sweep == "fixed") & (o.value == 50)].iloc[0]
+    return r"""\begin{table}[!t]
+\centering
+\caption{Steering threshold $\Delta\theta$ (O1), $\Delta a_{\max}=0.5$\,m/s$^2$, mean over scenarios. For reference, 50\,Hz with a DR twin: """ + f"{f50.msgs_per_s:.0f} msg/s, live p95 {f50.online_p95:.3f}\\,m, max {f50.online_max:.3f}\\,m." + r"""}
+\label{tab:dtheta}
+\footnotesize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{B only (+C)} & \multicolumn{3}{c}{A+B (+C)} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-8}
+$\Delta\theta$ [$^\circ$] & msg/s & p95 [m] & max [m] & rec.\ [m] & msg/s & p95 [m] & max [m] \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table}"""
+
+
+def ablation():
+    o = t("T4_main_overall").set_index("label")
+    ab = t("T7_ablation_overall").set_index("label")
+    rows = []
+    for k in ["ETSI CAM (DR twin)", "B only (MD trigger)", "A only (DR trigger)", "A+B", "A+C", "B+C", "A+B+C (proposed)"]:
+        r = o.loc[k]
+        rows.append(f"{NAME.get(k, k).replace('ETSI CAM, DR twin', 'Original: ETSI CAM (DR)')} & {r.msgs_per_s:.2f} & {r.online_p95:.3f} & {r.online_max:.3f} & "
+                    f"{r.offline_rmse:.4f} & {r.offline_max:.3f} & {pct(r.offline_within_0p1, 2)} \\\\")
+    rows.append("\\midrule\n\\multicolumn{7}{@{}l}{\\emph{Ideal link (no delay, no loss), forward-DR log}} \\\\")
+    for k, nm in [("ideal-net md", "B only"), ("ideal-net dr", "A only"), ("ideal-net dr+md", "A+B")]:
+        r = ab.loc[k]
+        rows.append(f"{nm} & {r.msgs_per_s:.2f} & {r.online_p95:.3f} & {r.online_max:.4f} & {r.offline_rmse:.4f} & "
+                    f"{r.offline_max:.4f} & {pct(r.offline_within_0p1, 2)} \\\\")
+    rows.append("\\midrule\n\\multicolumn{7}{@{}l}{\\emph{A+B+C variants (LTE-like, 1\\% loss)}} \\\\")
+    for k, nm in [("pred=cv", "Predictor CV"), ("pred=ctrv", "Predictor CTRV"), ("pred=ctra", "Predictor CTRA"),
+                  ("recon=linear", "Recon.\\ linear"), ("recon=blend", "Recon.\\ CTRA blend"), ("recon=hermite", "Recon.\\ Hermite"),
+                  ("tmax=0.5", "$T_{\\max}=0.5$\\,s"), ("tmax=2.0", "$T_{\\max}=2$\\,s"), ("tmax=5.0", "$T_{\\max}=5$\\,s")]:
+        r = ab.loc[k]
+        rows.append(f"{nm} & {r.msgs_per_s:.2f} & {r.online_p95:.3f} & {r.online_max:.3f} & {r.offline_rmse:.4f} & "
+                    f"{r.offline_max:.3f} & {pct(r.offline_within_0p1, 2)} \\\\")
+    return r"""\begin{table}[!t]
+\centering
+\caption{Ablation on identical runs (mean over scenarios). Recon.\ $\le$0.1: share of reconstructed points within 0.1\,m.}
+\label{tab:ablation}
+\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{Live [m]} & \multicolumn{3}{c}{Reconstructed} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-7}
+System & msg/s & p95 & max & RMSE & max & $\le$0.1 [\%] \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table}"""
+
+
+def network():
+    g = t("T10_network")
+    g["net_lat"] = g["net_lat"].astype(str)
+    sy = ["FIX50 (DR twin)", "ETSI CAM (DR twin)", "A+C", "A+B+C (proposed)"]
+    nm = {"FIX50 (DR twin)": "FIX50 (DR)", "ETSI CAM (DR twin)": "ETSI (DR)", "A+C": "A+C", "A+B+C (proposed)": "ETAT-DT"}
+    get = lambda s, lat, loss: g[(g.sys == s) & (g.net_lat == lat) & (abs(g.net_loss - loss) < 1e-9)].iloc[0]
+    rows = []
+    for s in sy:
+        cells = []
+        for loss in (0.0, 0.01, 0.05, 0.10):
+            r = get(s, "lte", loss)
+            cells.append(f"{r.online_p95:.3f}/{r.online_max:.2f}")
+        r10 = get(s, "lte", 0.10)
+        rows.append(f"{nm[s]} & " + " & ".join(cells) + f" & {pct(r10.offline_within_0p1, 2)} \\\\")
+    p = {loss: get("A+B+C (proposed)", "lte", loss) for loss in (0.0, 0.01, 0.10)}
+    pe = {loss: get("ETSI CAM (DR twin)", "lte", loss) for loss in (0.0, 0.10)}
+    f50 = get("FIX50 (DR twin)", "lte", 0.10)
+    d100 = [get("A+B+C (proposed)", "0.1", l).online_p95 - get("A+B+C (proposed)", "lte", l).online_p95 for l in (0.0, 0.01, 0.05, 0.10)]
+    idl = get("A+B+C (proposed)", "ideal", 0.0)
+    txt = rf"""Table~\ref{{tab:net}} varies packet loss under the LTE-like delay. Loss is ETAT-DT's weak point: a lost update leaves the cloud on a stale model and the edge does not know it until the next trigger or heartbeat. Its live 95th-percentile error grows from {p[0.0].online_p95:.3f}\,m at 0\% loss to {p[0.10].online_p95:.3f}\,m at 10\%, and the worst case from {p[0.0].online_max:.2f} to {p[0.10].online_max:.2f}\,m. ETSI CAM with a DR twin degrades from {pe[0.0].online_p95:.3f} to {pe[0.10].online_p95:.3f}\,m (p95), and 50\,Hz stays at {f50.online_p95:.3f}\,m, because both send more often. Delay alone moves the worst case past the bound: with no delay and no loss ETAT-DT's live maximum is {idl.online_max:.4f}\,m, with LTE-like delay and no loss it is {p[0.0].online_max:.2f}\,m; loss then causes the larger excursions. A fixed 100\,ms delay raises the live p95 by a further {min(d100):.3f}--{max(d100):.3f}\,m relative to the LTE-like profile. The reconstructed trajectory is robust: even at 10\% loss {pct(p[0.10].offline_within_0p1, 2)}\% of ETAT-DT's reconstructed points are within 0.1\,m (maximum {p[0.10].offline_max:.3f}\,m).
+
+\begin{{table}}[!t]
+\centering
+\caption{{Live twin error p95/max [m] under LTE-like delay for increasing packet loss, and share of reconstructed points within 0.1\,m at 10\% loss.}}
+\label{{tab:net}}
+\footnotesize
+\setlength{{\tabcolsep}}{{2.6pt}}
+\begin{{tabular}}{{@{{}}lrrrrr@{{}}}}
+\toprule
+System & 0\% & 1\% & 5\% & 10\% & Rec.\ 10\% \\
+\midrule
+{chr(10).join(rows)}
+\bottomrule
+\end{{tabular}}
+\end{{table}}"""
+    return txt, f"{p[0.10].online_max:.2f}"
+
+
+def cloud():
+    b = json.load(open(os.path.join(RES, "cloud_bench.json")))
+    fl = t("T11_fleet_cloud_load").set_index("system")
+    mi, u = b["micro"], b["udp"]
+    nm = [("FIX50 (ZOH twin)", "FIX50"), ("FIX10", "FIX10"), ("ETSI CAM (DR twin)", "ETSI CAM, 28\\,B record"),
+          ("ETSI CAM with real CAM sizes (base-paper models)", "ETSI CAM, real CAM sizes~\\cite{molina2020cam}"),
+          ("A+C", "A+C"), ("A+B+C (proposed)", "\\textbf{ETAT-DT}")]
+    rows = []
+    for k, n in nm:
+        r = fl.loc[k]
+        fleet = f"{r.fleet_msgs_per_s:,.0f}".replace(",", "{,}")
+        rows.append(f"{n} & {r.msgs_per_s_vehicle:.2f} & {fleet} & {r.ingest_vcpu:.2f} & "
+                    f"{r.wire_MB_per_vehicle_hour:.2f} & {r.fleet_TB_per_month_2h_day:.2f} \\\\")
+    f50 = fl.loc["FIX50 (ZOH twin)"]; pr = fl.loc["A+B+C (proposed)"]
+    txt = rf"""We measured the cost of the cloud side on the author's laptop with a single-process Python twin service. Decoding a 28-byte record and updating the twin takes {mi['ingest_us_per_msg']:.1f}\,$\mu$s of CPU per message (100{{,}}000 messages); a live query, i.e.\ CTRA prediction to the current time, takes {mi['query_us']:.1f}\,$\mu$s; and Hermite reconstruction takes about {mi['recon_us_per_vehicle_second'] / 1000:.1f}\,ms per vehicle-second of 50\,Hz trajectory. (The Windows process-time counter advances in steps of about 15.6\,ms; the ingest and query figures span 20--100 such steps, whereas the reconstruction figure spans only two and is therefore coarse.) In a UDP loopback test at {u['offered_dgram_per_s']:,} datagrams/s offered load, the server received {u['received']:,} of {u['sent']:,} datagrams (loss {100 * u['loss_frac']:.2f}\%) at {u['server_cpu_us_per_msg']:.1f}\,$\mu$s of server CPU per message including socket calls. On the edge, the A+B+C trigger costs {t('T4_main_overall').set_index('label').loc['A+B+C (proposed)'].edge_us_per_tick:.1f}\,$\mu$s per 50\,Hz sample in vectorised Python.
+
+Table~\ref{{tab:fleet}} scales these measured costs to a fleet of 10{{,}}000 vehicles. At 50\,Hz the fleet produces 500{{,}}000 messages/s, which needs {f50.ingest_vcpu:.1f} vCPUs for ingestion alone at the measured per-message cost and {f50.fleet_TB_per_month_2h_day:.2f}\,TB of uplink traffic per month at two driving hours per day. ETAT-DT needs {pr.ingest_vcpu:.2f} vCPUs and {pr.fleet_TB_per_month_2h_day:.2f}\,TB. CAM-fed twins carrying real CAM sizes (297--421\,B instead of 28\,B) would be about ten times costlier in bytes than ETAT-DT. These are linear extrapolations of single-process measurements; absolute vCPU numbers depend on the implementation, but the ratios between systems follow directly from the measured message rates.
+
+\begin{{table}}[!t]
+\centering
+\caption{{Fleet of 10{{,}}000 vehicles, extrapolated from the measured message rates and the measured {u['server_cpu_us_per_msg']:.1f}\,$\mu$s ingest CPU per message (2\,h of driving per day, 30 days).}}
+\label{{tab:fleet}}
+\footnotesize
+\setlength{{\tabcolsep}}{{2.4pt}}
+\begin{{tabular}}{{@{{}}lrrrrr@{{}}}}
+\toprule
+System & msg/s & Fleet & Ingest & MB/veh. & TB/ \\
+ & /veh. & msg/s & vCPU & hour & month \\
+\midrule
+{chr(10).join(rows)}
+\bottomrule
+\end{{tabular}}
+\end{{table}}"""
+    return txt
+
+
+def runtime():
+    log = open(os.path.join(RES, "log_experiments.txt")).read().strip().splitlines()
+    sec = sum(float(l.split(" in ")[1].rstrip("s")) for l in log if " in " in l)
+    return (f"On this machine the four experiment batches took {sec / 60:.1f} minutes "
+            f"({', '.join(l.replace(' runs in ', ' runs, ').replace(':', '') for l in log)}) with two worker processes.")
+
+
+def main():
+    src = open(os.path.join(HERE, "main.tex"), encoding="utf8").read()
+    net_txt, lossmax = network()
+    rep = {"@@REPRO@@": repro(), "@@MAINTABLE@@": main_table(), "@@SCENTABLE@@": scen_table(),
+           "@@CAUSES@@": causes(), "@@PARETO@@": pareto(), "@@DTHETA@@": dtheta(), "@@ABLATION@@": ablation(),
+           "@@NETWORK@@": net_txt, "@@LOSSMAX@@": lossmax, "@@CLOUD@@": cloud(), "@@RUNTIME@@": runtime(),
+           "@@BIB@@": open(BIB, encoding="utf8").read()}
+    for k, v in rep.items():
+        assert k in src, k
+        src = src.replace(k, v)
+    assert "@@" not in src
+    open(os.path.join(HERE, "main_filled.tex"), "w", encoding="utf8").write(src)
+    print("wrote main_filled.tex", len(src), "chars")
+
+
+main()
