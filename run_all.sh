@@ -41,13 +41,19 @@ g = d.groupby(['m','profile','scenario'], sort=False).agg(
     p100=('p_interval_100ms','mean'), dead=('dead_ends','sum')).reset_index()
 g.to_csv('../results/repro_table2_summary.csv', index=False)
 E
-# 3) Protocol experiments (main, ablation, sweeps, network): 4,200 runs
-$PY experiments.py all > ../results/log_experiments.txt
+# 3) Protocol experiments: main, ablation, sweeps, network (4,200 runs, first version) plus the revision's
+#    channel profiles and look-ahead/rate-trigger sweeps (2,440 runs) on the synthetic suite, and the
+#    real comma2k19 segments (2,805 runs). The real segments' pose/CAN arrays are fetched first (about 5 MB).
+[ -f "$EXT/comma_more/index.csv" ] || $PY fetch_comma_segments.py "$EXT/comma_more" 1
+export COMMA_MORE="$EXT/comma_more"
+if command -v cygpath >/dev/null 2>&1; then export COMMA_MORE="$(cygpath -w "$COMMA_MORE")"; fi
+N_PROC="${N_PROC:-4}" $PY experiments.py all > ../results/log_experiments.txt
 # 4) Cloud twin micro-benchmark and UDP loopback test
 $PY cloud_bench.py > ../results/log_cloud_bench.txt
 # 5) Tables and figures
 $PY analyze.py
+$PY analyze_revision.py   # per-trajectory CIs, paired tests, revision tables (results/tables/R*.csv)
 cd ..
-# 6) Paper tables (fills paper/main.tex -> paper/main_filled.tex)
-$PY paper/build_paper.py results paper/bibitems.tex
+# 6) Paper tables and the response to reviewer 1 (paper/main_filled.tex, paper/R1_filled.tex)
+$PY paper/build_paper.py results paper/bibitems.tex,paper/bibitems_revision.tex
 echo "done"

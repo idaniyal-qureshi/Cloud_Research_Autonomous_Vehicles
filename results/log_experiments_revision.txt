@@ -1,0 +1,9 @@
+Sat Nov 28 14:42:50 PST 2026
+main: 560 runs in 180.7s
+ablation: 560 runs in 88.4s
+sweeps: 1160 runs in 97.0s
+network: 1920 runs in 148.7s
+network2: 1680 runs in 152.5s
+revision: 760 runs in 83.7s
+exit=0
+Sat Nov 28 14:55:29 PST 2026

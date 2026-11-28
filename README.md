@@ -10,6 +10,15 @@ record only when that prediction drifts by more than ε = 0.1 m (component A), w
 Hermite interpolation (component C). It is compared with a 50 Hz stream, fixed-rate downsampling, send-on-delta and
 the ETSI CAM generation rules.
 
+## Revision (response to reviewer R1)
+
+Added in the revision: a delay-aware look-ahead trigger (L, `la=`), acknowledgement-based loss recovery (R,
+`ack_timeout=`), a true rate trigger (`proto="mdr"`), a time-varying channel with Gilbert–Elliott burst loss,
+correlated delay and handovers (`telemetry.Channel`), errors against noise-free ground truth on synthetic data,
+187 more real comma2k19 segments (`src/fetch_comma_segments.py`, HTTP range requests, ~5 MB), and per-trajectory
+statistics with bootstrap CIs and paired Wilcoxon tests (`src/analyze_revision.py`). The original configurations are
+unchanged and reproduce the first version's tables exactly. The response to the reviewer is `paper/R1_filled.tex`.
+
 ## Reproduce everything
 
 ```bash

@@ -1,0 +1,114 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{amsmath}
+\definecolor{rev}{HTML}{3D4B8C}
+\newcommand{\comment}[2]{\par\medskip\noindent\colorbox{rev!8}{\parbox{\dimexpr\linewidth-2\fboxsep}{\textbf{Comment #1 --- #2}\\[2pt]}}\par}
+\newcommand{\quoted}[1]{{\color{rev}\itshape #1}\par\smallskip}
+\newcommand{\reply}{\noindent\textbf{Response.} }
+\newcommand{\change}{\noindent\textbf{Changes in the manuscript.} }
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Response to Reviewer 1 (R1)}\\[4pt]
+\emph{Event-Triggered Adaptive Telemetry for Cellular Bandwidth Optimization in Edge--Cloud Autonomous-Driving Digital Twins}\\[2pt]
+Daniyal Qureshi, Basharat Hussain, Muhammad Islam\\[2pt]
+Recommendation received: Major Revision (Q1 journal preparedness 6/10)
+\end{center}
+
+We thank the reviewer for a careful and constructive review. We addressed every comment; where a comment could only be addressed in part, we say so and give the reason. All new numbers come from experiments re-run end to end on the first author's laptop with the code in the public repository (\url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}), which now also contains the revision's code, raw results and analysis scripts. Section numbers refer to the revised manuscript.
+
+\textbf{Summary of the main changes.}
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item New protocol components for the live twin: a delay-aware look-ahead trigger (L) and acknowledgement-based loss recovery (R); the recommended configuration is now A+C+L+R, with the motion-derivative trigger B optional (Section~III).
+\item @@rs_n@@ additional real driving segments from comma2k19 (186.8 minutes, 255.6\,km, 21 drives), in addition to the original one (Sections~IV-A, VI-B, Table~V).
+\item Ground-truth evaluation on the synthetic data (Section~VI-C).
+\item Burst-loss (Gilbert--Elliott), correlated-delay and handover channel models (Sections~IV-B, VI-G, Table~VIII).
+\item A true rate (derivative) trigger B$_r$ compared with the original change trigger (Sections~III-E, VI-E, Table~VI).
+\item Per-trajectory statistics: bootstrap confidence intervals and paired Wilcoxon tests with Holm correction (Section~IV-D and throughout).
+\item Separate reporting of message rate, payload and on-wire bytes; clarified cloud-cost wording; 14 new verified references.
+\item A correction we found ourselves while revising: the ``max'' columns are means of per-trajectory maxima. This was already the convention in the first version but was not stated; we now state it and report the single worst errors separately.
+\end{itemize}
+
+% -----------------------------------------------------------------------------------------
+\comment{1}{Research significance}
+\quoted{The problem is relevant to connected autonomous vehicles and digital-twin synchronization. The paper presents a coherent protocol and a substantial experimental study, including comparisons, ablations, threshold sweeps, and network robustness tests.}
+\reply We thank the reviewer. The revision keeps all of these elements, and all tables of the first version are reproduced unchanged (the code is deterministic; the main, ablation, sweep and network tables are identical to within $10^{-12}$). The new experiments are added alongside them.
+
+% -----------------------------------------------------------------------------------------
+\comment{2}{Novelty and literature gap}
+\quoted{Event-triggered estimation, dead reckoning, and send-on-delta are established concepts. The claimed novelty rests mainly on their integration for vehicular digital twins. The literature gap is not yet sufficiently established; the authors explicitly leave a systematic search of edge--cloud twin literature for future work.}
+\reply We agree that the building blocks are established, and the revised manuscript now says so explicitly: the contribution is their integration and evaluation for cellular vehicle twins, not a new estimation principle (Section~I, Contributions; Section~VII). To establish the gap, we searched Crossref and the web for digital-twin synchronization, vehicular message-generation rules and event-triggered estimation, and added 14 verified journal references (all with DOIs), including recent work on delay-aware twin synchronization (Li \emph{et al.}, IEEE TVT 2025), synchronization metrics from age of information to age of digital twin (Loubany \emph{et al.}, IEEE Access 2025), adaptive vehicular twins (Zhang \emph{et al.}, IEEE TII 2022), real CAM generation measurements (Bauder \emph{et al.}, IEEE Access 2023), generation rules for collective-perception and VRU messages (Thandavarayan \emph{et al.}, IEEE TVT 2020; Lara \emph{et al.}, Sensors 2021), event-triggered platooning (Dolk \emph{et al.}, IEEE T-ITS 2017) and set-valued event-based estimation (Shi \emph{et al.}, IEEE TAC 2015). Section~II-D now states the gap against these works.
+
+\textbf{Partly addressed.} Our search is targeted rather than a formal systematic review (no PRISMA protocol), and we say so in Section~II-D: ``We do not claim this search is exhaustive.'' A full systematic review was beyond the time available for this revision.
+
+% -----------------------------------------------------------------------------------------
+\comment{3}{Central claim: live vs.\ reconstructed fidelity}
+\quoted{The 0.1\,m bound holds only on an ideal zero-delay, loss-free link. [\dots] the paper demonstrates strong reconstructed-trajectory fidelity, but does not yet establish reliable real-time twin fidelity under realistic networks. The distinction must be emphasized throughout the title, abstract, and conclusions.}
+\reply We agree and made two kinds of changes.
+
+\emph{Framing.} The title now ends ``\dots with Bounded Trajectory-Reconstruction Error''; we kept the approved title as its prefix because it is the project's registered title. The abstract, the introduction (new paragraph defining the two targets), the discussion and the conclusion all state that the bound holds for the reconstructed trajectory and for the live twin only on an ideal link.
+
+\emph{Method.} We implemented and evaluated two extensions aimed at the live twin (Section~III-C/D). L also triggers when the edge's own extrapolation and the cloud's prediction disagree by more than $\varepsilon$ one expected delay ahead (80\,ms). R has the cloud acknowledge each message and the edge re-send after 250\,ms without an ACK; ACK bytes are counted. On the i.i.d.\ 1\% channel, A+C+L+R lowers the mean per-trajectory live maximum from @@ac_max@@\,m (A+C) to @@v_max@@\,m [95\% CI @@v_max_ci@@], at @@v_rate@@ msg/s and @@v_dl@@\,B/s of downlink ACKs; at 10\% loss from @@i10_ac_max@@ to @@i10_max@@\,m. On an ideal link L lowers the maximum from @@a_ideal_max@@ to @@la_ideal_max@@\,m.
+
+\textbf{Not fully resolved, stated as a limitation.} The live twin is still not bounded by 0.1\,m under realistic delay and loss: under the realistic channel on the @@rs_n@@ real segments the live p95 is @@rs_p95@@\,m, the mean per-segment maximum @@rs_max@@\,m, and the single worst error @@rs_glob_live@@\,m. Under 0.3\,s loss bursts no sender-side mechanism can update the twin until the burst ends. The revised paper reports this plainly rather than claiming real-time fidelity.
+
+% -----------------------------------------------------------------------------------------
+\comment{4}{Ground-truth limitation}
+\quoted{Errors are measured against the vehicle's own state estimate, not independent ground truth. [\dots] This limits claims about autonomous-driving reliability.}
+\reply For the synthetic data the noise-free trajectory is known, so we now measure every error also against it (Section~VI-C). Against ground truth, A+B+C has a reconstruction RMSE of @@gt_rmse@@\,m, a mean per-trajectory maximum of @@gt_max@@\,m and @@gt_in@@\% of points within 0.1\,m (A+C: @@gt_ac_rmse@@\,m). The floor is the 1\,cm localization noise itself: even a 50\,Hz stream reaches only @@gt_f50@@\,m against ground truth.
+
+\textbf{Partly addressed.} The real comma2k19 data contain only the vehicle's fused pose, so no independent ground truth exists for them; we state this in Sections~VI-B and VII and no longer make claims about absolute position accuracy or autonomous-driving reliability.
+
+% -----------------------------------------------------------------------------------------
+\comment{5}{Data generalizability}
+\quoted{The evaluation uses 30 synthetic trajectories and only one 60-second real highway segment. The urban results are entirely simulation-based. The paper needs multiple real trajectories, especially urban and manoeuvre-rich data.}
+\reply We added @@rs_n@@ real one-minute segments from the public comma2k19 dataset (all of \texttt{Chunk\_1}; one segment was skipped because of a pose gap), from 21 drives, 186.8\,min and 255.6\,km. A new script fetches only the needed arrays with HTTP range requests, so the experiment is reproducible without downloading the 9\,GB archive. We classify segments by mean speed: @@rs_hw@@ highway, @@rs_mid@@ mid-speed and @@rs_low@@ low-speed (stop-and-go and surface streets). On these segments A+C+L+R sends @@rs_rate@@ msg/s [@@rs_rate_ci@@] under the realistic channel, @@rs_redetsi@@\% fewer than the CAM rules (@@rs_etsi@@ msg/s), with @@rs_pooled_in@@\% of reconstructed points within 0.1\,m; @@rs_nviol@@ segments contain points above the bound, the worst at @@rs_glob_rec@@\,m (Section~VI-B, Table~V).
+
+\textbf{Partly addressed.} comma2k19 is a highway commute dataset; its low-speed segments are not dense urban traffic, and the synthetic urban scenario remains simulated. Urban datasets such as nuScenes or highD/NGSIM require registration and licence acceptance that we could not complete within the revision period; this is stated in Section~VII.
+
+% -----------------------------------------------------------------------------------------
+\comment{6}{Network realism}
+\quoted{The LTE-like delay and packet-loss profiles are assumed and independently sampled. Real cellular conditions include burst loss, handovers, congestion, and correlated delay.}
+\reply We added three channel models (Section~IV-B): Gilbert--Elliott burst loss (bad state of mean 0.3\,s dropping every packet, 1\% and 5\% of time), log-delay with a slowly varying Ornstein--Uhlenbeck component (2\,s time constant) for congestion, and Poisson handovers (mean interval 40\,s) with 50--500\,ms interruptions; ACKs use independent draws of the same models. Table~VIII compares seven systems under four profiles. Burst loss is the hardest case: under GE~5\% the mean per-trajectory live maximum of A+C+L+R is @@ge5_max@@\,m.
+
+\textbf{Not addressed, with reason.} As the reviewer notes, simulation is not validation on a real cellular link. We had no access to a cellular testbed or measured per-packet traces for this revision; the manuscript now calls all channel models ``stated assumptions used for sensitivity analysis'' and lists real-link validation as the first item of future work.
+
+% -----------------------------------------------------------------------------------------
+\comment{7}{Component B is a change trigger, not a derivative trigger}
+\quoted{The implementation thresholds steering-angle change since the last transmission without normalizing by elapsed time. This is a change trigger, not a true derivative trigger. Moreover, B increases message rate and is not Pareto-better overall than A+C. The authors should clarify whether B is essential or remove it from the primary protocol.}
+\reply The reviewer is correct. Section~III-E now calls the original B a change trigger and adds a true rate trigger B$_r$ ($|\dot\delta|>\dot\theta$ or $|\dot a|>2$\,m/s$^3$, 100\,ms finite differences), swept over $\dot\theta\in\{5,10,20,40\}^\circ$/s and jerk thresholds (Table~VI). B$_r$ sends more messages than B (@@br_rate@@ vs.\ 1.25 msg/s at $\dot\theta=10^\circ$/s) and, like B, does not bound the error even on an ideal link (maximum @@br_ideal_max@@\,m vs.\ @@a_ideal_max@@\,m for A). We therefore removed B from the primary protocol: the recommended configuration is A+C+L+R, and B is an option that helps urban worst cases (Section~VI-E).
+
+% -----------------------------------------------------------------------------------------
+\comment{8}{Experimental and statistical rigor}
+\quoted{Report confidence intervals and statistical comparisons across independent trajectories and network seeds, rather than relying mainly on mean values. Clarify the unit of analysis and avoid treating every simulation run as an independent real-world observation.}
+\reply Section~IV-D now defines the unit of analysis as one trajectory: the ten network seeds of the original real segment are averaged first, giving 31 independent units for the synthetic study and @@rs_n@@ for the real one; runs are not treated as independent observations. Overall values carry 95\% percentile-bootstrap confidence intervals (10{,}000 resamples, stratified by scenario), and systems are compared with paired Wilcoxon signed-rank tests on per-trajectory values, Holm-corrected (Sections~VI-A, VI-B, VI-G). @@TESTS@@ The intervals and test results are in \texttt{results/tables/R1\_*}--\texttt{R9\_*} of the repository.
+
+% -----------------------------------------------------------------------------------------
+\comment{9}{Baseline and bandwidth fairness}
+\quoted{Clearly separate message-rate reduction, payload reduction, and estimated on-wire/cellular bandwidth. The assumed 48-byte overhead does not represent full cellular radio-resource cost.}
+\reply Section~III-G now defines three separate quantities: message rate; payload bytes (equal to message-rate reduction for all protocols, because they share the 28-byte record); and on-wire bytes, which add the assumed 48\,B IP/UDP/DTLS overhead and, new in this revision, the downlink ACK bytes. It states that on-wire bytes are an IP-level estimate that excludes radio-layer headers, scheduling and retransmissions and is not a measure of radio-resource cost. Real CAM sizes are used only in the fleet estimate and labelled separately. With ACKs, A+C+L+R uses @@v_wire@@\,B/s on the wire, @@v_wirered@@\% below 50\,Hz.
+
+% -----------------------------------------------------------------------------------------
+\comment{10}{Cloud-cost claims}
+\quoted{The cloud benchmark is a single-process Python microbenchmark on a laptop, and fleet CPU estimates are linear extrapolations. These results should be presented as indicative relative costs.}
+\reply Agreed. The subsection is now titled ``Cloud cost (indicative)'', the text calls the fleet figures linear extrapolations of single-process measurements, and the limitations section states that they are indicative relative costs, not a demonstration of production capacity.
+
+% -----------------------------------------------------------------------------------------
+\comment{11}{Reproducibility}
+\quoted{The public repository, raw CSV files, and scripts are strong positives. However, reproducibility alone does not resolve the limited real-data validation or the gap between simulated network performance and deployment evidence.}
+\reply We agree. The repository now also contains the revision's code (channel models, L, R, B$_r$, ground-truth metrics, the real-segment fetcher and the statistics), all raw run files and the script that fills every table of the paper from them. The real-data gap is narrowed by the @@rs_n@@ additional segments (Comment~5); the simulation-to-deployment gap remains and is stated as the main limitation (Comments~3 and~6).
+
+% -----------------------------------------------------------------------------------------
+\comment{12}{Final assessment}
+\quoted{It has a credible path toward a Q1 submission, but the central real-time fidelity claim, limited real-world validation, and modest novelty need substantial strengthening.}
+\reply In summary: (i)~the real-time claim is now stated narrowly and backed by new live-twin mechanisms whose benefits and limits are measured; (ii)~real-world validation grows from one to @@rs_one_plus@@ segments, with ground truth used where it exists; (iii)~the novelty is stated as an integration with a sharper, referenced gap. We hope the revised manuscript addresses the reviewer's concerns.
+
+\end{document}

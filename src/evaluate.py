@@ -5,8 +5,10 @@ import time
 
 import numpy as np
 
-from telemetry import OVERHEAD_B, PAYLOAD_B, cloud_offline, cloud_online, network, quantize, run_edge
+from telemetry import OVERHEAD_B, PAYLOAD_B, Channel, cloud_offline, cloud_online, network, quantize, run_edge
 from trajectories import DT
+
+ACK_B = 8 + OVERHEAD_B   # downlink ACK: 8-byte payload (vehicle id + sequence number + flags) + the same overhead
 
 
 def _err_stats(err, prefix):
@@ -20,15 +22,23 @@ def _err_stats(err, prefix):
 
 
 def evaluate(tr, proto, rng, latency="lte", loss=0.01, online_est="dr", offline="hermite", model="ctra",
-             label=None, **kw):
+             label=None, channel=None, ack_timeout=None, **kw):
+    """channel: None (original i.i.d. network model, unchanged) or a dict of Channel(...) keyword arguments."""
+    duration = tr["t"][-1] - tr["t"][0] + DT
     t0 = time.perf_counter()
-    idx, cause = run_edge(tr, proto, model=model, **kw)
-    edge_s = time.perf_counter() - t0
+    if channel is None:
+        idx, cause = run_edge(tr, proto, model=model, **kw)
+        edge_s = time.perf_counter() - t0
+        d, ok = network(len(idx), rng, latency, loss)
+        acks = 0
+    else:
+        ch = Channel(rng, duration, **channel)
+        idx, cause, d, ok, ackd = run_edge(tr, proto, model=model, channel=ch, ack_timeout=ack_timeout, **kw)
+        edge_s = time.perf_counter() - t0
+        acks = int(ok.sum()) if ack_timeout else 0
     msgs = quantize(tr, idx)
-    d, ok = network(len(idx), rng, latency, loss)
     rx = {k: v[ok] for k, v in msgs.items()}
     t_arr = rx["t"] + d[ok]
-    duration = tr["t"][-1] - tr["t"][0] + DT
 
     t1 = time.perf_counter()
     ox, oy = cloud_online(tr, rx, t_arr, online_est, model)
@@ -52,4 +62,10 @@ def evaluate(tr, proto, rng, latency="lte", loss=0.01, online_est="dr", offline=
         **{f"cause_{c}": int(np.sum(cause == c)) for c in np.unique(cause)},
         **{k: v for k, v in kw.items()},
     )
+    if channel is not None:
+        out.update(ack_timeout=ack_timeout or 0.0, downlink_Bps=acks * ACK_B / duration,
+                   total_wire_Bps=rate * (PAYLOAD_B + OVERHEAD_B) + acks * ACK_B / duration)
+    if "x_true" in tr:   # synthetic traces: error against the noise-free ground truth as well
+        out.update(**_err_stats(np.hypot(ox - tr["x_true"], oy - tr["y_true"]), "online_gt"),
+                   **_err_stats(np.hypot(fx - tr["x_true"], fy - tr["y_true"]), "offline_gt"))
     return out

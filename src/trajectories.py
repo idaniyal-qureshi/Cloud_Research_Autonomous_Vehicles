@@ -67,7 +67,9 @@ def _integrate(kappa, acc, v0, dt_sim, decim, name, scenario, vmax=40.0):
     m = len(t[sl])
     nx = _ou(rng, m, dt_sim * decim, LOC_TAU, LOC_NOISE)
     ny = _ou(rng, m, dt_sim * decim, LOC_TAU, LOC_NOISE)
-    return _finish(t[sl], x[sl] + nx, y[sl] + ny, psi[sl], v[sl], a_eff[sl], omega[sl], steer[sl], name, scenario)
+    tr = _finish(t[sl], x[sl] + nx, y[sl] + ny, psi[sl], v[sl], a_eff[sl], omega[sl], steer[sl], name, scenario)
+    tr["x_true"], tr["y_true"] = x[sl].copy(), y[sl].copy()   # noise-free ground truth (revision, comment 3)
+    return tr
 
 
 def synth_highway_cruise(seed, duration=120.0):
@@ -201,9 +203,10 @@ def _ecef_to_enu(p, ref):
     return d @ R.T
 
 
-def comma_segment():
+def comma_segment(seg_dir=None, name="comma2k19_ex1", scenario="real_highway"):
     """Real 60 s segment: fused global pose (20 Hz) + CAN steering/speed (~83 Hz), resampled to 50 Hz."""
-    ld = lambda rel: np.load(os.path.join(COMMA_DIR, rel))
+    seg_dir = seg_dir or COMMA_DIR
+    ld = lambda rel: np.load(os.path.join(seg_dir, rel), allow_pickle=False)
     ft = ld("global_pose/frame_times")
     pos = ld("global_pose/frame_positions")
     vel = ld("global_pose/frame_velocities")
@@ -223,7 +226,37 @@ def comma_segment():
     st_t = ld("processed_log/CAN/steering_angle/t") - t0
     st_v = ld("processed_log/CAN/steering_angle/value")
     steer = np.interp(tq, st_t, st_v)
-    return _finish(tq, x, y, psi, v, a, omega, steer, "comma2k19_ex1", "real_highway")
+    return _finish(tq, x, y, psi, v, a, omega, steer, name, scenario)
+
+
+COMMA_MORE = os.environ.get("COMMA_MORE", os.path.join(os.path.dirname(__file__), "..", "ext", "comma_more"))
+
+
+def comma_more_segments(min_dur=50.0):
+    """All fetched comma2k19 segments (see fetch_comma_segments.py), classified by mean speed:
+    real_hw (>= 22 m/s), real_mid (10-22 m/s), real_low (< 10 m/s). Segments shorter than min_dur seconds,
+    with non-finite values, or with pose gaps > 0.5 s are skipped (reported in the returned 'skipped' list)."""
+    import csv
+    idx = os.path.join(COMMA_MORE, "index.csv")
+    out, skipped = [], []
+    if not os.path.exists(idx):
+        return out, skipped
+    for r in csv.DictReader(open(idx)):
+        d = os.path.join(COMMA_MORE, r["path"])
+        name = f"c2k19_{r['route'].split('|')[-1]}_{r['segment']}"
+        try:
+            ft = np.load(os.path.join(d, "global_pose/frame_times"), allow_pickle=False)
+            if ft[-1] - ft[0] < min_dur or np.max(np.diff(ft)) > 0.5:
+                skipped.append((name, "short or gap")); continue
+            tr = comma_segment(d, name, "real")
+        except Exception as e:  # noqa: BLE001 - report and skip malformed segments
+            skipped.append((name, f"load error {type(e).__name__}")); continue
+        if not all(np.all(np.isfinite(tr[k])) for k in ("x", "y", "psi", "v", "a", "omega", "steer_deg")):
+            skipped.append((name, "non-finite")); continue
+        vm = float(np.mean(tr["v"]))
+        tr["scenario"] = "real_hw" if vm >= 22 else ("real_mid" if vm >= 10 else "real_low")
+        out.append(tr)
+    return out, skipped
 
 
 def build_suite(n_seeds=10):

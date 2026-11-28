@@ -85,12 +85,37 @@ def predict(x0, y0, psi0, v0, a0, w0, tau, model="ctra"):
 
 
 # ------------------------------------------------------------------------------------ edge triggers
+def predict_vec(x0, y0, psi0, v0, a0, w0, tau):
+    """CTRA prediction for arrays of start states and one scalar horizon tau >= 0 (speed clamped at 0)."""
+    x0, y0, psi0, v0, a0, w0 = (np.asarray(z, float) for z in (x0, y0, psi0, v0, a0, w0))
+    ts = np.where(a0 < 0, -v0 / np.where(a0 < 0, a0, -1.0), np.inf)       # time to stop when decelerating
+    te = np.minimum(tau, ts)
+    s = 0.5 * te[:, None] * (_GL_X + 1)
+    vv = np.maximum(v0[:, None] + a0[:, None] * s, 0.0)
+    ps = psi0[:, None] + w0[:, None] * s
+    return (x0 + 0.5 * te * np.sum(_GL_W * vv * np.cos(ps), axis=1),
+            y0 + 0.5 * te * np.sum(_GL_W * vv * np.sin(ps), axis=1))
+
+
 def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, model="ctra",
-             md_min_gap=0.1, check_period=0.1):
-    """Return the indices of the 50 Hz samples that the edge transmits, and the trigger cause of each."""
+             md_min_gap=0.1, check_period=0.1, la=0.0, rate_dtheta=10.0, rate_jerk=2.0,
+             channel=None, ack_timeout=None):
+    """Return the indices of the 50 Hz samples that the edge transmits, and the trigger cause of each.
+
+    Revision additions (all off by default, so the original protocols are unchanged):
+      la          delay-aware look-ahead [s] for the DR trigger: also send when the edge's own CTRA extrapolation
+                  and the cloud's prediction disagree by more than eps at t_k + la (the cloud will still be using
+                  the old message until the new one arrives).
+      'mdr'       true rate (derivative) trigger: steering-wheel rate |d delta/dt| > rate_dtheta [deg/s] or
+                  longitudinal jerk |da/dt| > rate_jerk [m/s^3], both as 100 ms finite differences.
+      channel     a Channel: each message's delay and delivery are drawn when it is sent; then the function
+                  also returns (delay, delivered, ack_received) arrays.
+      ack_timeout with a channel: the cloud acknowledges every delivered message on the downlink; if the edge has no
+                  ACK for its latest message after ack_timeout [s] it re-sends its current state (cause 'retx').
+    """
     n = len(tr["t"])
     x, y, v, psi, a, steer = tr["x"], tr["y"], tr["v"], tr["psi"], tr["a"], tr["steer_deg"]
-    if proto == "fixed":
+    if proto == "fixed" and channel is None:
         step = max(int(round(1 / (rate_hz * DT))), 1)
         idx = np.arange(0, n, step)
         return idx, np.array(["period"] * len(idx))
@@ -98,7 +123,25 @@ def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, mode
     hb = int(round(t_max / DT))
     gap_md = max(int(round(md_min_gap / DT)), 1)
     chk = int(round(check_period / DT))
+    if proto in ("mdr", "dr+mdr"):
+        lag = int(round(0.1 / DT))
+        srate = np.zeros(n); jerk = np.zeros(n)
+        srate[lag:] = (steer[lag:] - steer[:-lag]) / (lag * DT)
+        jerk[lag:] = (a[lag:] - a[:-lag]) / (lag * DT)
+    n_ack = int(round(ack_timeout / DT)) if ack_timeout else None
+    step_fixed = max(int(round(1 / (rate_hz * DT))), 1)
     sent, cause = [0], ["init"]
+    dly, dlv, ackd = [], [], []
+
+    def transmit(j):
+        if channel is None:
+            return True
+        d, ok = channel.send(tr["t"][j])
+        ack_ok = ok and channel.ack(tr["t"][j] + d)
+        dly.append(d); dlv.append(ok); ackd.append(ack_ok)
+        return ack_ok
+
+    last_acked = transmit(0) if channel is not None else True
     s = 0
     while True:
         lo, hi = s + 1, min(s + hb, n - 1)
@@ -107,6 +150,14 @@ def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, mode
         k = np.arange(lo, hi + 1)
         cand = np.full(k.shape, False)
         why = np.full(k.shape, "", dtype=object)
+        if proto == "fixed":
+            c = (k % step_fixed == 0)
+            why[c] = "period"
+            cand |= c
+        if n_ack is not None and not last_acked:
+            c = (k - s) >= n_ack
+            why[c & (why == "")] = "retx"
+            cand |= c
         if proto == "etsi":
             ok = (k % chk == 0) & (k - s >= chk)
             dpos = np.hypot(x[k] - x[s], y[k] - y[s]) > 4.0
@@ -119,23 +170,35 @@ def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, mode
             c = np.hypot(x[k] - x[s], y[k] - y[s]) > eps
             why[c] = "delta"
             cand |= c
-        if proto in ("dr", "dr+md"):
+        if proto in ("dr", "dr+md", "dr+mdr"):
             q = quantize(tr, np.array([s]))
             px, py, _, _ = predict(q["x"][0], q["y"][0], q["psi"][0], q["v"][0], q["a"][0], q["omega"][0],
                                    tr["t"][k] - tr["t"][s], model)
             c = np.hypot(x[k] - px, y[k] - py) > eps
-            why[c] = "dr"
+            why[c & (why == "")] = "dr"
             cand |= c
+            if la > 0:
+                fx, fy = predict_vec(x[k], y[k], psi[k], v[k], a[k], tr["omega"][k], la)
+                cx, cy, _, _ = predict(q["x"][0], q["y"][0], q["psi"][0], q["v"][0], q["a"][0], q["omega"][0],
+                                       tr["t"][k] - tr["t"][s] + la, model)
+                c = np.hypot(fx - cx, fy - cy) > eps
+                why[c & (why == "")] = "la"
+                cand |= c
         if proto in ("md", "dr+md"):
             ok = (k - s) >= gap_md
             c = ok & ((np.abs(steer[k] - steer[s]) > dtheta) | (np.abs(a[k] - a[s]) > da))
             why[c & (why == "")] = "md"
             cand |= c
+        if proto in ("mdr", "dr+mdr"):
+            ok = (k - s) >= gap_md
+            c = ok & ((np.abs(srate[k]) > rate_dtheta) | (np.abs(jerk[k]) > rate_jerk))
+            why[c & (why == "")] = "mdr"
+            cand |= c
         hit = np.flatnonzero(cand)
         if hit.size:
             j = k[hit[0]]
             reason = why[hit[0]]
-        elif hi == s + hb:
+        elif hi == s + hb and proto != "fixed":
             j, reason = hi, "heartbeat"
             if proto == "etsi":   # ETSI: the 1 s rule is checked on the 100 ms grid
                 j = s + hb if (s + hb) % chk == 0 else min(((s + hb) // chk + 1) * chk, n - 1)
@@ -144,7 +207,10 @@ def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, mode
         if j <= s or j > n - 1:
             break
         sent.append(j); cause.append(reason)
+        last_acked = transmit(j) if channel is not None else True
         s = j
+    if channel is not None:
+        return np.array(sent), np.array(cause), np.array(dly), np.array(dlv), np.array(ackd)
     return np.array(sent), np.array(cause)
 
 
@@ -160,6 +226,85 @@ def network(n_msgs, rng, latency="lte", loss=0.0):
     ok = rng.random(n_msgs) >= loss
     ok[0] = True  # the session starts with a delivered (acknowledged) state
     return d, ok
+
+
+class Channel:
+    """Time-varying cellular channel used by the revision experiments (all parameters are stated assumptions).
+
+    delay    'lte'       15 ms + LogNormal(ln 25 ms, 0.6), i.i.d. per message (same marginal as `network`)
+             'lte_corr'  same marginal, but 70% of the log-delay variance is an Ornstein-Uhlenbeck process with a
+                         2 s time constant (slowly varying congestion) and 30% is i.i.d. per message
+    loss     ('iid', q)            each message lost independently with probability q
+             ('ge', q, burst_s)    Gilbert-Elliott burst loss: a two-state continuous-time Markov chain whose bad
+                                   state (mean duration burst_s) drops every packet; good-state mean duration is
+                                   set so that the long-run fraction of time in the bad state is q
+    handover (mean_interval_s, lo_s, hi_s) or None: Poisson handovers with an interruption ~ U(lo, hi); packets
+             sent during an interruption are buffered and delivered after it ends (lossless handover)
+    The downlink (ACKs) uses an independent draw of the same delay and loss models.
+    """
+    RES = 0.01
+
+    def __init__(self, rng, duration, delay="lte", loss=("iid", 0.0), handover=None):
+        self.rng, self.delay, self.loss = rng, delay, loss
+        n = int(np.ceil((duration + 5.0) / self.RES)) + 1
+        self.grid_n = n
+        if delay == "lte_corr":
+            a = np.exp(-self.RES / 2.0)
+            e = rng.normal(0, np.sqrt(0.7) * 0.6 * np.sqrt(1 - a * a), n)
+            z = np.empty(n); z[0] = rng.normal(0, np.sqrt(0.7) * 0.6)
+            for i in range(1, n):
+                z[i] = a * z[i - 1] + e[i]
+            self.z = z
+        self.bad = {}
+        for side in ("up", "down"):
+            if loss[0] == "ge":
+                q, tb = loss[1], loss[2]
+                tg = tb * (1 - q) / q
+                b = np.zeros(n, bool); t, state = 0.0, rng.random() < q
+                while t < n * self.RES:
+                    dur = rng.exponential(tb if state else tg)
+                    i0, i1 = int(t / self.RES), int(min(t + dur, n * self.RES) / self.RES)
+                    b[i0:i1] = state
+                    t += dur; state = not state
+                self.bad[side] = b
+        self.outages = []
+        if handover:
+            m, lo, hi = handover
+            t = rng.exponential(m)
+            while t < duration + 5.0:
+                self.outages.append((t, t + rng.uniform(lo, hi)))
+                t += rng.exponential(m)
+        self.first = True
+
+    def _delay(self, t):
+        if self.delay == "ideal":
+            d = 0.0
+        elif self.delay == "lte":
+            d = 0.015 + self.rng.lognormal(np.log(0.025), 0.6)
+        elif self.delay == "lte_corr":
+            zi = self.z[min(int(t / self.RES), self.grid_n - 1)]
+            d = 0.015 + 0.025 * np.exp(zi + self.rng.normal(0, np.sqrt(0.3) * 0.6))
+        else:
+            d = float(self.delay)
+        for a, b in self.outages:
+            if a <= t < b:
+                return (b - t) + d
+        return d
+
+    def _lost(self, t, side):
+        if self.loss[0] == "iid":
+            return self.rng.random() < self.loss[1]
+        return bool(self.bad[side][min(int(t / self.RES), self.grid_n - 1)])
+
+    def send(self, t):
+        d = self._delay(t)
+        ok = not self._lost(t, "up")
+        if self.first:
+            ok, self.first = True, False   # the session starts with a delivered (acknowledged) state
+        return d, ok
+
+    def ack(self, t):
+        return not self._lost(t + self._delay(t), "down")
 
 
 # ---------------------------------------------------------------------------------- cloud estimators
