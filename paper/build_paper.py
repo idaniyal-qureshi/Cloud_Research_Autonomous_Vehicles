@@ -526,47 +526,41 @@ Threshold & msg/s & p95/max & msg/s & p95/max \\
 
 
 def fig1():
-    """New Fig. 1: where ETSI CAM and ETAT-DT (A+C+L+R) transmit on a real simulation run (urban seed 0)."""
+    """New Fig. 1: when ETSI CAM and ETAT-DT (A+C+L+R) transmit, on a real simulation run (highway lane changes,
+    drive 0, first 60 s). Message counts, steering and speeds come straight from the simulation."""
     sys.path.insert(0, os.path.join(HERE, "..", "src"))
     import numpy as np
-    from trajectories import synth_urban, synth_highway_cruise
+    from trajectories import synth_highway_lanechange
     from telemetry import Channel, run_edge
-    W = 90.0
-    tr = synth_urban(0)
+    W = 60.0
+    tr = synth_highway_lanechange(0)
     T = tr["t"]
     ie, _ = run_edge(tr, "etsi")
     ch = Channel(np.random.default_rng(7), T[-1] + 0.02, delay="lte_corr", loss=("ge", 0.01, 0.3),
                  handover=(40.0, 0.05, 0.5))
-    ip, cause, _, _, _ = run_edge(tr, "dr", eps=0.1, la=0.08, channel=ch, ack_timeout=0.25)
+    ip, _, _, _, _ = run_edge(tr, "dr", eps=0.1, la=0.08, channel=ch, ack_timeout=0.25)
     k = np.flatnonzero(T <= W)
-    path = " ".join(f"({T[i]:.2f},{tr['v'][i]:.2f})" for i in k[::5])
-    steer = " ".join(f"({T[i]:.2f},{min(abs(tr['steer_deg'][i]) / 25.0, 14.0):.2f})" for i in k[::5])
+    steer = " ".join(f"({T[i]:.2f},{tr['steer_deg'][i]:.3f})" for i in k[::5])
     pe = [i for i in ie if T[i] <= W]
     pp = [i for i in ip if T[i] <= W]
-    me = " ".join(f"({T[i]:.2f},-2.2)" for i in pe)
-    mp = " ".join(f"({T[i]:.2f},-4.6)" for i in pp)
-    hw = synth_highway_cruise(0)
-    he, _ = run_edge(hw, "etsi")
-    chh = Channel(np.random.default_rng(7), hw["t"][-1] + 0.02, delay="lte_corr", loss=("ge", 0.01, 0.3),
-                  handover=(40.0, 0.05, 0.5))
-    hp, _, _, _, _ = run_edge(hw, "dr", eps=0.1, la=0.08, channel=chh, ack_timeout=0.25)
-    dur_h = hw["t"][-1] + 0.02
+    me = " ".join(f"({T[i]:.2f},-4.6)" for i in pe)
+    mp = " ".join(f"({T[i]:.2f},-6.6)" for i in pp)
+    vmin, vmax = tr["v"][k].min(), tr["v"][k].max()
     return r"""\begin{figure}[!t]
 \centering
 \begin{tikzpicture}
-\begin{axis}[width=\columnwidth, height=5.4cm, xmin=0, xmax=""" + f"{W:.0f}" + r""", ymin=-6, ymax=16,
- xlabel={time [s]}, ylabel={speed [m/s]}, ytick={0,5,10,15}, extra y ticks={-2.2,-4.6},
- extra y tick labels={{\scriptsize CAM},{\scriptsize ETAT}}, extra y tick style={grid=none, tick label style={font=\scriptsize}},
+\begin{axis}[width=\columnwidth, height=5.0cm, xmin=0, xmax=""" + f"{W:.0f}" + r""", ymin=-7.8, ymax=4.2,
+ xlabel={time [s]}, ylabel={steering-wheel angle [deg]}, ytick={-3,0,3}, extra y ticks={-4.6,-6.6},
+ extra y tick labels={{CAM},{ETAT}}, extra y tick style={grid=none, tick label style={font=\scriptsize}},
  tick label style={font=\scriptsize}, label style={font=\footnotesize}, grid=major, grid style={black!10},
- legend style={font=\scriptsize, at={(0.5,1.02)}, anchor=south, draw=none, legend columns=2, /tikz/every even column/.append style={column sep=4pt}}]
-\addplot[black!70, line width=0.9pt] coordinates {""" + path + r"""};
-\addplot[cE!70, line width=0.6pt, densely dotted] coordinates {""" + steer + r"""};
-\addplot[only marks, mark=|, mark size=2.6pt, color=cA, line width=0.5pt] coordinates {""" + me + r"""};
-\addplot[only marks, mark=|, mark size=2.6pt, color=cB, line width=0.9pt] coordinates {""" + mp + r"""};
-\legend{Speed, $|$steering$|$/25 [deg], ETSI CAM: """ + f"{len(pe)}" + r""" msgs, ETAT-DT: """ + f"{len(pp)}" + r""" msgs}
+ legend style={font=\scriptsize, at={(0.5,1.02)}, anchor=south, draw=none, legend columns=3, /tikz/every even column/.append style={column sep=5pt}}]
+\addplot[black!75, line width=0.8pt] coordinates {""" + steer + r"""};
+\addplot[only marks, mark=|, mark size=2.8pt, color=cA, line width=0.45pt] coordinates {""" + me + r"""};
+\addplot[only marks, mark=|, mark size=2.8pt, color=cB, line width=1.0pt] coordinates {""" + mp + r"""};
+\legend{Steering, ETSI CAM: """ + f"{len(pe)}" + r""" msgs, ETAT-DT: """ + f"{len(pp)}" + r""" msgs}
 \end{axis}
 \end{tikzpicture}
-\caption{When messages are sent: the first """ + f"{W:.0f}" + r"""\,s of synthetic urban drive 0 (one tick per message). ETSI CAM (blue) fires on every 4\,m travelled or speed/heading change, so it sends most when the vehicle is fast; ETAT-DT (A+C+L+R, orange, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so its messages cluster at turns (dotted: steering) and speed changes. On highway cruise drive 0 the contrast is larger: """ + f"{len(he) / dur_h:.2f}" + r""" vs.\ """ + f"{len(hp) / dur_h:.2f}" + r""" messages/s.}
+\caption{When messages are sent: the first """ + f"{W:.0f}" + r"""\,s of synthetic highway lane-change drive 0 (""" + f"{vmin:.0f}--{vmax:.0f}" + r"""\,m/s), one tick per message. ETSI CAM (blue) fires every 4\,m travelled, i.e.\ about five times per second at this speed, whether or not anything changes. ETAT-DT (A+C+L+R, orange, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so it sends about one message per second and concentrates them at the lane changes (steering bumps).}
 \label{fig:concept}
 \end{figure}"""
 
