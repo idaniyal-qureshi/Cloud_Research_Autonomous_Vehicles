@@ -92,7 +92,7 @@ Send-on-delta~\cite{miskowicz2006} transmits when a value deviates by $\Delta$ f
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.12}
-\begin{tabular}{@{}p{2.6cm}p{2.3cm}p{5.6cm}p{6.6cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.5cm}@{}}
 \toprule
 Work & Area & What it provides & What is missing for our problem \\
 \midrule
@@ -137,22 +137,22 @@ Table~\ref{tab:related} summarizes the related work. Twin-synchronization studie
 \node[box, below=7mm of trig] (pred) {Shared CTRA predictor\\ $\hat p(t)=f(m_j,\,t-t_j)$};
 % network
 \node[box, right=12mm of enc, fill=black!4] (net) {Cellular uplink\\ delay, loss,\\ handover};
-% cloud digital twin row
-\node[twin, below=30mm of net] (ing) {Cloud ingest\\ (decode, update)};
-\node[twin, left=12mm of ing] (cpred) {Same CTRA\\ predictor};
-\node[twin, right=9mm of ing, yshift=8mm] (live) {Live twin:\\ CTRA to ``now''};
-\node[new, right=9mm of ing, yshift=-8mm] (log) {Trajectory log (C):\\ Hermite reconstruction};
+% cloud digital twin row (stacked under the edge row so the figure scales up)
+\node[twin, below=55mm of net] (ing) {Cloud ingest\\ (decode, update)};
+\node[twin, left=12mm of ing, yshift=8mm] (live) {Live twin:\\ CTRA to ``now''};
+\node[new, left=12mm of ing, yshift=-8mm] (log) {Trajectory log (C):\\ Hermite reconstruction};
+\node[twin, below=12mm of ing] (cpred) {Same CTRA\\ predictor};
 \draw[->, thick] (sens) -- (trig);
 \draw[->, thick] (trig) -- (enc);
 \draw[->, thick] (enc) -- (net);
-\draw[->, thick] (net) -- node[right, font=\footnotesize, align=left] {state\\ messages} (ing);
-\draw[->, thick] (ing.east) -- ++(4mm,0) |- (live.west);
-\draw[->, thick] (ing.east) -- ++(4mm,0) |- (log.west);
+\draw[->, thick] (net) -- node[right, font=\footnotesize, align=left, pos=0.62] {state\\ messages} (ing);
+\draw[->, thick] (ing.west) -- ++(-5mm,0) |- (live.east);
+\draw[->, thick] (ing.west) -- ++(-5mm,0) |- (log.east);
 \draw[->] (pred) -- (trig);
 \draw[->] (enc.south) |- (pred.east);
 \draw[->] (cpred) -- (ing);
-\draw[->, cB, dashed, thick] ([xshift=-5mm]ing.north) -- ++(0,13mm) -| node[pos=0.27, above, text=cB, font=\footnotesize] {ACK (downlink, 56\,B)} ([xshift=8mm]trig.south);
-\draw[dashed, cE, line width=1pt] (pred.south) |- node[pos=0.75, below, text=cE, font=\footnotesize] {identical model and quantized inputs} (cpred.west);
+\draw[->, cB, dashed, thick] ([xshift=-6mm]ing.north) -- ++(0,21mm) -| node[pos=0.25, above, text=cB, font=\footnotesize] {ACK (downlink, 56\,B)} ([xshift=12mm]trig.south);
+\draw[dashed, cE, line width=1pt] (pred.south) |- node[pos=0.72, below, text=cE, font=\footnotesize] {identical model and quantized inputs on both sides} (cpred.west);
 \begin{scope}[on background layer]
 \node[grp, fill=cB!3, fit=(sens)(trig)(pred)(enc), label={[font=\small\bfseries]above:Edge (vehicle)}] {};
 \node[grp, draw=cA, fill=cA!12, fit=(cpred)(ing)(live)(log), label={[font=\small\bfseries, text=cA]below:Cloud digital twin}] {};
