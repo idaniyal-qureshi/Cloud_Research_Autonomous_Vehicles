@@ -74,7 +74,7 @@ Vehicular networks already use event-triggered state messages. The ETSI Cooperat
 \legend{Steering, ETSI CAM: 301 msgs, ETAT-DT: 72 msgs}
 \end{axis}
 \end{tikzpicture}
-\caption{When messages are sent: the first 60\,s of synthetic highway lane-change drive 0 (27--32\,m/s), one tick per message. ETSI CAM (blue) fires every 4\,m travelled, i.e.\ about five times per second at this speed, whether or not anything changes. ETAT-DT (A+C+L+R, orange, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so it sends about one message per second and concentrates them at the lane changes (steering bumps).}
+\caption{When messages are sent: the first 60\,s of synthetic highway lane-change drive 0 (27--32\,m/s), one tick per message. ETSI CAM (blue) fires every 4\,m travelled, i.e.\ about five times per second at this speed, whether or not anything changes. ETAT-DT (A+C+L+R, orange, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so it sends about one message per second: here 28 one-second heartbeats, 33 prediction-drift triggers and 10 re-sends after missing ACKs.}
 \label{fig:concept}
 \end{figure}
 

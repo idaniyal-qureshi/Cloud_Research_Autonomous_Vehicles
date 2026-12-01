@@ -538,7 +538,9 @@ def fig1():
     ie, _ = run_edge(tr, "etsi")
     ch = Channel(np.random.default_rng(7), T[-1] + 0.02, delay="lte_corr", loss=("ge", 0.01, 0.3),
                  handover=(40.0, 0.05, 0.5))
-    ip, _, _, _, _ = run_edge(tr, "dr", eps=0.1, la=0.08, channel=ch, ack_timeout=0.25)
+    ip, cz, _, _, _ = run_edge(tr, "dr", eps=0.1, la=0.08, channel=ch, ack_timeout=0.25)
+    from collections import Counter
+    causes = Counter(str(c) for c, i in zip(cz, ip) if T[i] <= W)
     k = np.flatnonzero(T <= W)
     steer = " ".join(f"({T[i]:.2f},{tr['steer_deg'][i]:.3f})" for i in k[::5])
     pe = [i for i in ie if T[i] <= W]
@@ -560,7 +562,7 @@ def fig1():
 \legend{Steering, ETSI CAM: """ + f"{len(pe)}" + r""" msgs, ETAT-DT: """ + f"{len(pp)}" + r""" msgs}
 \end{axis}
 \end{tikzpicture}
-\caption{When messages are sent: the first """ + f"{W:.0f}" + r"""\,s of synthetic highway lane-change drive 0 (""" + f"{vmin:.0f}--{vmax:.0f}" + r"""\,m/s), one tick per message. ETSI CAM (blue) fires every 4\,m travelled, i.e.\ about five times per second at this speed, whether or not anything changes. ETAT-DT (A+C+L+R, orange, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so it sends about one message per second and concentrates them at the lane changes (steering bumps).}
+\caption{When messages are sent: the first """ + f"{W:.0f}" + r"""\,s of synthetic highway lane-change drive 0 (""" + f"{vmin:.0f}--{vmax:.0f}" + r"""\,m/s), one tick per message. ETSI CAM (blue) fires every 4\,m travelled, i.e.\ about five times per second at this speed, whether or not anything changes. ETAT-DT (A+C+L+R, orange, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so it sends about one message per second: here """ + f"{causes.get('heartbeat', 0)}" + r""" one-second heartbeats, """ + f"{causes.get('dr', 0) + causes.get('la', 0)}" + r""" prediction-drift triggers and """ + f"{causes.get('retx', 0)}" + r""" re-sends after missing ACKs.}
 \label{fig:concept}
 \end{figure}"""
 
