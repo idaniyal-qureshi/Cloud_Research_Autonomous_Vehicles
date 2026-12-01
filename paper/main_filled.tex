@@ -226,7 +226,7 @@ A new message reaches the cloud only after the uplink delay, so during that inte
 \subsection{Acknowledgement-based loss recovery (R)}\label{sec:compR}
 The cloud acknowledges every received message with an 8-byte downlink record (vehicle id, sequence number, flags; 56\,B on the wire with the same overhead as the uplink). If the edge has no ACK for its latest message after $T_{\mathrm{ack}}=250$\,ms---above the roughly 0.23\,s 99th-percentile round trip of the assumed delay---it re-sends its current state. ACKs are subject to the same delay and loss models; a lost ACK causes a spurious, counted retransmission. ACK bytes are included in all on-wire totals.
 
-\subsection{Optional motion-derivative pre-trigger (B, B$_r$)}\label{sec:compB}
+\subsection{Optional motion-derivative pre-trigger (B, 	exorpdfstring{B$_r$}{Br})}\label{sec:compB}
 The proposal's initial idea was to transmit on motion derivatives. In the submitted version, B fired on the \emph{change} of steering-wheel angle or acceleration since the last transmission, $|\delta_k-\delta_j|>\Delta\theta$ or $|a_k-a_j|>0.5$\,m/s$^2$ ($\Delta\theta=2^\circ$)---a change trigger, not a derivative trigger. We now also evaluate a true \emph{rate} trigger B$_r$: $|\dot\delta_k|>\dot\theta$ or $|\dot a_k|>2$\,m/s$^3$, with both derivatives taken as 100\,ms finite differences. Either form may fire at most once per 100\,ms. Section~\ref{sec:rate} shows that neither form is needed for the bound, so B is optional.
 
 \subsection{Cloud twin service and reconstruction (C)}\label{sec:compC}
