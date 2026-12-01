@@ -539,11 +539,12 @@ def fig1():
                  handover=(40.0, 0.05, 0.5))
     ip, cause, _, _, _ = run_edge(tr, "dr", eps=0.1, la=0.08, channel=ch, ack_timeout=0.25)
     k = np.flatnonzero(T <= W)
-    path = " ".join(f"({tr['x'][i]:.1f},{tr['y'][i]:.1f})" for i in k[::10])
+    path = " ".join(f"({T[i]:.2f},{tr['v'][i]:.2f})" for i in k[::5])
+    steer = " ".join(f"({T[i]:.2f},{min(abs(tr['steer_deg'][i]) / 25.0, 14.0):.2f})" for i in k[::5])
     pe = [i for i in ie if T[i] <= W]
     pp = [i for i in ip if T[i] <= W]
-    me = " ".join(f"({tr['x'][i]:.1f},{tr['y'][i]:.1f})" for i in pe)
-    mp = " ".join(f"({tr['x'][i]:.1f},{tr['y'][i]:.1f})" for i in pp)
+    me = " ".join(f"({T[i]:.2f},-2.2)" for i in pe)
+    mp = " ".join(f"({T[i]:.2f},-4.6)" for i in pp)
     hw = synth_highway_cruise(0)
     he, _ = run_edge(hw, "etsi")
     chh = Channel(np.random.default_rng(7), hw["t"][-1] + 0.02, delay="lte_corr", loss=("ge", 0.01, 0.3),
@@ -553,17 +554,19 @@ def fig1():
     return r"""\begin{figure}[!t]
 \centering
 \begin{tikzpicture}
-\begin{axis}[width=\columnwidth, height=4.6cm, axis equal image, xlabel={$x$ [m]}, ylabel={$y$ [m]},
+\begin{axis}[width=\columnwidth, height=5.4cm, xmin=0, xmax=""" + f"{W:.0f}" + r""", ymin=-6, ymax=16,
+ xlabel={time [s]}, ylabel={speed [m/s]}, ytick={0,5,10,15}, extra y ticks={-2.2,-4.6},
+ extra y tick labels={{\scriptsize CAM},{\scriptsize ETAT}}, extra y tick style={grid=none, tick label style={font=\scriptsize}},
  tick label style={font=\scriptsize}, label style={font=\footnotesize}, grid=major, grid style={black!10},
- legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west, draw=none, fill=white, fill opacity=0.9, text opacity=1},
- enlarge x limits=0.03, enlarge y limits=0.12]
-\addplot[black!45, line width=0.8pt] coordinates {""" + path + r"""};
-\addplot[only marks, mark=o, mark size=1.5pt, color=cA] coordinates {""" + me + r"""};
-\addplot[only marks, mark=triangle*, mark size=2.0pt, color=cB] coordinates {""" + mp + r"""};
-\legend{Vehicle path (first """ + f"{W:.0f}" + r"""\,s), ETSI CAM: """ + f"{len(pe)}" + r""" messages, ETAT-DT: """ + f"{len(pp)}" + r""" messages}
+ legend style={font=\scriptsize, at={(0.5,1.02)}, anchor=south, draw=none, legend columns=2, /tikz/every even column/.append style={column sep=4pt}}]
+\addplot[black!70, line width=0.9pt] coordinates {""" + path + r"""};
+\addplot[cE!70, line width=0.6pt, densely dotted] coordinates {""" + steer + r"""};
+\addplot[only marks, mark=|, mark size=2.6pt, color=cA, line width=0.5pt] coordinates {""" + me + r"""};
+\addplot[only marks, mark=|, mark size=2.6pt, color=cB, line width=0.9pt] coordinates {""" + mp + r"""};
+\legend{Speed, $|$steering$|$/25 [deg], ETSI CAM: """ + f"{len(pe)}" + r""" msgs, ETAT-DT: """ + f"{len(pp)}" + r""" msgs}
 \end{axis}
 \end{tikzpicture}
-\caption{Where messages are sent: the first """ + f"{W:.0f}" + r"""\,s of synthetic urban drive 0, starting from a standstill. ETSI CAM (blue circles) fires on every 4\,m travelled, speed or heading change; ETAT-DT (A+C+L+R, orange triangles, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so it concentrates messages where the vehicle turns or brakes. On highway cruise drive 0 the contrast is larger: """ + f"{len(he) / dur_h:.2f}" + r""" vs.\ """ + f"{len(hp) / dur_h:.2f}" + r""" messages/s.}
+\caption{When messages are sent: the first """ + f"{W:.0f}" + r"""\,s of synthetic urban drive 0 (one tick per message). ETSI CAM (blue) fires on every 4\,m travelled or speed/heading change, so it sends most when the vehicle is fast; ETAT-DT (A+C+L+R, orange, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so its messages cluster at turns (dotted: steering) and speed changes. On highway cruise drive 0 the contrast is larger: """ + f"{len(he) / dur_h:.2f}" + r""" vs.\ """ + f"{len(hp) / dur_h:.2f}" + r""" messages/s.}
 \label{fig:concept}
 \end{figure}"""
 
