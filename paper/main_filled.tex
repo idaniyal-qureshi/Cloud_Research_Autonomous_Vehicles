@@ -72,24 +72,24 @@ Vehicular networks already use event-triggered state messages. The ETSI Cooperat
   pathl/.style={line width=0.9pt, black!60},
   note/.style={font=\footnotesize, align=center}]
 % ---------------- (A) fixed-rate telemetry ----------------
-\node[anchor=west, font=\small\bfseries] at (-0.9,6.55) {(A) Fixed-rate telemetry: every 20\,ms};
-\pic at (0,5.35) {car};
-\node[note] at (0,4.95) {Vehicle};
-\node[twin] (cA1) at (7.3,5.55) {Cloud\\ digital twin};
-\draw[->, line width=2.2pt, cA!80] (0.75,5.6) -- node[above, note, text=black] {50 messages/s, even on a straight road} (6.05,5.6);
-\draw[road] (0,4.1) -- (3.6,4.1) .. controls (4.6,4.1) and (5.1,4.95) .. (6.2,5.0);
+\node[anchor=west, font=\small\bfseries] at (-0.9,7.25) {(A) Fixed-rate telemetry: every 20\,ms};
+\pic at (0,6.05) {car};
+\node[note] at (0,5.65) {Vehicle};
+\node[twin] (cA1) at (7.3,6.25) {Cloud\\ digital twin};
+\draw[->, line width=2.2pt, cA!80] (0.75,6.3) -- node[above, note, text=black] {50 messages/s, even on a straight road} (6.05,6.3);
+\draw[road] (0,4.8) -- (3.6,4.8) .. controls (4.6,4.8) and (5.1,5.65) .. (6.2,5.7);
 \draw[pathl, postaction={decorate}, decoration={markings, mark=between positions 0 and 1 step 0.032 with {\fill[cA] (0,0) circle (1.6pt);}}]
-  (0,4.1) -- (3.6,4.1) .. controls (4.6,4.1) and (5.1,4.95) .. (6.2,5.0);
-\node[note, text=black!70] at (1.9,3.65) {most messages repeat what the cloud could predict};
+  (0,4.8) -- (3.6,4.8) .. controls (4.6,4.8) and (5.1,5.65) .. (6.2,5.7);
+\node[note, text=black!70] at (2.0,4.35) {most messages repeat what the cloud could predict};
 % ---------------- (B) ETAT-DT ----------------
-\node[anchor=west, font=\small\bfseries] at (-0.9,3.0) {(B) ETAT-DT: send only when the cloud's guess would be wrong};
-\pic at (0,1.8) {car};
-\node[draw=cE, rounded corners=2pt, note, fill=white] (pv) at (0,1.25) {same predictor};
-\node[twin] (cB1) at (7.3,2.05) {Cloud twin};
-\node[draw=cE, rounded corners=2pt, note, fill=white] (pc) at (7.3,1.15) {same predictor};
+\node[anchor=west, font=\small\bfseries] at (-0.9,3.55) {(B) ETAT-DT: send only when the cloud's guess would be wrong};
+\pic at (0,2.45) {car};
+\node[draw=cE, rounded corners=2pt, note, fill=white] (pv) at (0,1.75) {same predictor};
+\node[twin] (cB1) at (7.3,2.7) {Cloud twin};
+\node[draw=cE, rounded corners=2pt, note, fill=white] (pc) at (7.3,1.75) {same predictor};
 \draw[dashed, cE, line width=0.9pt] (pv.east) -- node[below, note, text=cE] {identical model on both sides} (pc.west);
-\draw[->, line width=1.2pt, cB] (0.75,2.15) -- node[above, note, text=black] {about 1 message/s, only when needed} (6.05,2.15);
-\draw[->, dashed, cB] (6.05,1.92) -- node[below, note, text=cB] {ACK} (0.75,1.92);
+\draw[->, line width=1.2pt, cB] (0.75,2.8) -- node[above, note, text=black] {about 1 message/s, only when needed} (6.05,2.8);
+\draw[->, dashed, cB] (6.05,2.5) -- node[below, note, text=cB] {ACK} (0.75,2.5);
 \draw[road] (0,0) -- (3.6,0) .. controls (4.6,0) and (5.1,0.85) .. (6.2,0.9);
 \draw[pathl, postaction={decorate}, decoration={markings,
    mark=at position 0 with {\fill[cB] (0,0) circle (2.4pt);},
@@ -102,12 +102,13 @@ Vehicular networks already use event-triggered state messages. The ETSI Cooperat
    mark=at position 1 with {\fill[cB] (0,0) circle (2.4pt);}}]
   (0,0) -- (3.6,0) .. controls (4.6,0) and (5.1,0.85) .. (6.2,0.9);
 % the cloud's straight-ahead prediction drifts away from the real (curving) path
-\draw[cE, dashed, line width=0.8pt, ->] (3.6,0) -- (5.6,0);
-\node[note, text=cE, anchor=north] at (4.9,-0.08) {cloud's prediction};
-\draw[<->, cB, line width=0.7pt] (4.55,0.03) -- (4.55,0.30);
-\node[note, text=cB, anchor=west, align=left] at (4.62,0.55) {drift $>$ 10\,cm\\ $\Rightarrow$ send};
-\node[note, text=black!70] at (1.8,-0.42) {straight road: guess stays right, only a 1\,s heartbeat};
-\node[note, text=black!70, align=left, anchor=west] at (6.5,0.2) {cloud fills the\\ gaps (Hermite)};
+\draw[cE, dashed, line width=0.8pt, ->] (3.6,0) -- (5.7,0);
+\node[note, text=cE, anchor=north west] at (4.3,-0.12) {cloud's prediction};
+\draw[<->, cB, line width=0.8pt] (4.55,0.04) -- (4.55,0.30);
+\node[note, text=cB, anchor=east, align=right] (dl) at (3.95,0.85) {prediction drifts\\ by $>$10\,cm $\Rightarrow$ send};
+\draw[cB, line width=0.5pt] (dl.east) -- (4.5,0.24);
+\node[note, text=black!70, align=center] at (1.5,-0.55) {straight road: the guess stays right,\\ so only a 1\,s heartbeat is sent};
+\node[note, text=black!70, align=left, anchor=west] at (6.45,0.95) {cloud fills\\ the gaps\\ (Hermite)};
 \end{tikzpicture}}
 \caption{How ETAT-DT works (schematic). (A)~A fixed-rate stream sends the full vehicle state 50 times per second, although on a straight road the cloud could predict almost all of it. (B)~In ETAT-DT the vehicle runs the same kinematic predictor as the cloud twin, so it knows what the cloud currently believes. It transmits (orange dots) only when that belief would be more than 10\,cm wrong---here, where the road starts to curve---or once per second as a heartbeat; the cloud acknowledges each message and fills the gaps by smooth reconstruction. Measured rates are in Section~\ref{sec:results}.}
 \label{fig:concept}
