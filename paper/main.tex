@@ -162,7 +162,30 @@ Table~\ref{tab:related} summarizes the related work. Twin-synchronization studie
 \label{fig:arch}
 \end{figure*}
 
+\begin{table}[!t]
+\centering
+\caption{Protocol components and how they are combined. Names such as A+C+L+R in the results list the components in use.}
+\label{tab:components}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.0cm}c@{}}
+\toprule
+& Component & What it does & In ETAT-DT \
+\midrule
+A & Shared-model dead-reckoning trigger (Sec.~\ref{sec:compA}) & Send when the cloud's CTRA prediction drifts by more than $\varepsilon=0.1$\,m, or after a 1\,s heartbeat & Yes \
+C & Cloud Hermite reconstruction (Sec.~\ref{sec:compC}) & Rebuild every 50\,Hz state between two received messages & Yes \
+L & Delay-aware look-ahead (Sec.~\ref{sec:compL}) & Also send if the prediction would drift by more than $\varepsilon$ 80\,ms ahead & Yes \
+R & ACK-based loss recovery (Sec.~\ref{sec:compR}) & Re-send if no ACK arrives within 250\,ms & Yes \
+B & Change trigger (Sec.~\ref{sec:compB}) & Send when steering or acceleration has changed since the last message & Optional \
+B$_r$ & Rate trigger (Sec.~\ref{sec:compB}) & Send when steering rate or jerk exceeds a threshold & Optional \
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Problem definition}
+Table~ef{tab:components} lists the protocol components used throughout the paper; the recommended configuration ETAT-DT is A+C+L+R.
+
 The vehicle's onboard state estimate $s_k=(x_k,y_k,\psi_k,v_k,a_k,\omega_k,\delta_k)$---position $p_k=(x_k,y_k)$, heading, speed, longitudinal acceleration, yaw rate and steering-wheel angle---is available at $t_k=k\Delta t$, $\Delta t=20$\,ms. The edge chooses the samples $\mathcal{T}$ it transmits; the cloud forms an estimate $\hat p(t)$ from the messages it has received. The goal is
 \begin{equation}
 \min_{\mathcal{T}} |\mathcal{T}| \quad \text{s.t.}\quad \|p_k-\hat p(t_k)\|\le\varepsilon\ \ \forall k,
@@ -170,7 +193,7 @@ The vehicle's onboard state estimate $s_k=(x_k,y_k,\psi_k,v_k,a_k,\omega_k,\delt
 \end{equation}
 with $\varepsilon=0.1$\,m. We evaluate it for the \emph{live} twin, which at $t_k$ may only use messages that have arrived, and for the \emph{reconstructed} trajectory computed afterwards from all received messages.
 
-\subsection{A: shared-model dead-reckoning trigger}
+\subsection{Shared-model dead-reckoning trigger (A)}\label{sec:compA}
 Let $m_j$ be the last transmitted, quantized state, generated at $t_j$. Both sides predict with a CTRA model with the speed clamped at zero:
 \begin{equation}
 \hat p(t_j+\tau)=p_j+\int_0^{\tau} v(s)\begin{bmatrix}\cos\psi(s)\\ \sin\psi(s)\end{bmatrix}ds,
@@ -180,16 +203,16 @@ $v(s)=\max(v_j+a_js,0)$, $\psi(s)=\psi_j+\omega_js$, evaluated with 8-point Gaus
 
 \emph{Bound on an ideal link.} Because the edge evaluates~\eqref{eq:ctra} on exactly the quantized message the cloud receives, with no delay and no loss the cloud's estimate equals the edge's prediction at every sample: a non-transmitted sample has $e_k\le\varepsilon$ by construction and a transmitted one only the quantization error ($\le0.005\sqrt2$\,m). Delay and loss break this argument, which L and R address.
 
-\subsection{L: delay-aware look-ahead}
+\subsection{Delay-aware look-ahead (L)}\label{sec:compL}
 A new message reaches the cloud only after the uplink delay, so during that interval the cloud still extrapolates the old one. L therefore also transmits when the edge's own CTRA extrapolation of its current state $s_k$ and the cloud's prediction disagree by more than $\varepsilon$ at $t_k+\ell$: $\|f(s_k,\ell)-\hat p(t_k+\ell)\|>\varepsilon$. We use $\ell=80$\,ms, about the 95th percentile of the assumed one-way delay.
 
-\subsection{R: acknowledgement-based loss recovery}
+\subsection{Acknowledgement-based loss recovery (R)}\label{sec:compR}
 The cloud acknowledges every received message with an 8-byte downlink record (vehicle id, sequence number, flags; 56\,B on the wire with the same overhead as the uplink). If the edge has no ACK for its latest message after $T_{\mathrm{ack}}=250$\,ms---above the roughly 0.23\,s 99th-percentile round trip of the assumed delay---it re-sends its current state. ACKs are subject to the same delay and loss models; a lost ACK causes a spurious, counted retransmission. ACK bytes are included in all on-wire totals.
 
-\subsection{B: optional motion-derivative pre-trigger}
+\subsection{Optional motion-derivative pre-trigger (B, B$_r$)}\label{sec:compB}
 The proposal's initial idea was to transmit on motion derivatives. In the submitted version, B fired on the \emph{change} of steering-wheel angle or acceleration since the last transmission, $|\delta_k-\delta_j|>\Delta\theta$ or $|a_k-a_j|>0.5$\,m/s$^2$ ($\Delta\theta=2^\circ$)---a change trigger, not a derivative trigger. We now also evaluate a true \emph{rate} trigger B$_r$: $|\dot\delta_k|>\dot\theta$ or $|\dot a_k|>2$\,m/s$^3$, with both derivatives taken as 100\,ms finite differences. Either form may fire at most once per 100\,ms. Section~\ref{sec:rate} shows that neither form is needed for the bound, so B is optional.
 
-\subsection{C: cloud twin service}
+\subsection{Cloud twin service and reconstruction (C)}\label{sec:compC}
 The \emph{live twin} applies~\eqref{eq:ctra} from the newest received message (by generation time) to the current time, compensating network delay. The \emph{trajectory log} reconstructs every intermediate 50\,Hz state between consecutive received messages $i$ and $i+1$ ($h=t_{i+1}-t_i$, $u=(t-t_i)/h$) by cubic Hermite interpolation of both end positions and velocity vectors $\mathbf{v}=v(\cos\psi,\sin\psi)$:
 \begin{equation}
 \hat p(u)=h_{00}p_i+h_{10}h\mathbf{v}_i+h_{01}p_{i+1}+h_{11}h\mathbf{v}_{i+1},
