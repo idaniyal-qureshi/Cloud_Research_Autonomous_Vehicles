@@ -16,7 +16,7 @@
 \usepackage{array}
 \usepackage[table]{xcolor}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.symbols,decorations.markings}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.17}
 \usepackage[hidelinks]{hyperref}
@@ -58,9 +58,60 @@ Digital twin, edge--cloud computing, event-triggered communication, dead reckoni
 
 The weak point is the uplink. The twin is only as fresh as the state it receives, so the simplest design streams the full vehicle state at a high fixed rate. At 50\,Hz even a compact 28-byte state record costs 1.4\,kB/s of payload and 3.8\,kB/s on the wire per vehicle, and every message must be received, decoded and applied by the cloud. This cost grows linearly with the fleet, on cellular links shared with every other service~\cite{chen2017v2x,garcia2021nr,lu2014connected}. Much of that traffic is redundant: over 20\,ms a vehicle's position is almost exactly what a kinematic model predicts~\cite{lefevre2014,huang2022traj}.
 
-Vehicular networks already use event-triggered state messages. The ETSI Cooperative Awareness Message (CAM) is generated when the vehicle has moved more than 4\,m, changed speed by more than 0.5\,m/s or heading by more than $4^\circ$ since the last CAM, or when 1\,s has passed~\cite{molina2020cam}.\footnote{ETSI EN 302 637-2, \emph{Intelligent Transport Systems; Vehicular Communications; Basic Set of Applications; Part 2: Specification of Cooperative Awareness Basic Service}, V1.4.1, 2019.} These rules react to how far the vehicle has moved, not to how wrong a receiver's prediction has become, so they say nothing about the fidelity of a twin built from them. Fig.~\ref{fig:concept} shows the difference on one highway drive.
+Vehicular networks already use event-triggered state messages. The ETSI Cooperative Awareness Message (CAM) is generated when the vehicle has moved more than 4\,m, changed speed by more than 0.5\,m/s or heading by more than $4^\circ$ since the last CAM, or when 1\,s has passed~\cite{molina2020cam}.\footnote{ETSI EN 302 637-2, \emph{Intelligent Transport Systems; Vehicular Communications; Basic Set of Applications; Part 2: Specification of Cooperative Awareness Basic Service}, V1.4.1, 2019.} These rules react to how far the vehicle has moved, not to how wrong a receiver's prediction has become, so they say nothing about the fidelity of a twin built from them. Fig.~\ref{fig:concept} illustrates the idea of this paper.
 
-@@FIG1@@
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\small, >=Stealth,
+  car/.pic={\draw[fill=black!12, rounded corners=2pt] (-0.55,0) rectangle (0.55,0.34);
+            \draw[fill=black!12, rounded corners=2pt] (-0.30,0.34) rectangle (0.25,0.58);
+            \fill[black!75] (-0.32,0) circle (0.10) (0.32,0) circle (0.10);},
+  twin/.style={cloud, cloud puffs=11, aspect=2.1, draw=cA, line width=0.8pt, fill=cA!12, align=center, inner sep=1pt},
+  road/.style={line width=5pt, black!12, line cap=round},
+  pathl/.style={line width=0.9pt, black!60},
+  note/.style={font=\footnotesize, align=center}]
+% ---------------- (A) fixed-rate telemetry ----------------
+\node[anchor=west, font=\small\bfseries] at (-0.9,6.55) {(A) Fixed-rate telemetry: every 20\,ms};
+\pic at (0,5.35) {car};
+\node[note] at (0,4.95) {Vehicle};
+\node[twin] (cA1) at (7.3,5.55) {Cloud\\ digital twin};
+\draw[->, line width=2.2pt, cA!80] (0.75,5.6) -- node[above, note, text=black] {50 messages/s, even on a straight road} (6.05,5.6);
+\draw[road] (0,4.1) -- (3.6,4.1) .. controls (4.6,4.1) and (5.1,4.95) .. (6.2,5.0);
+\draw[pathl, postaction={decorate}, decoration={markings, mark=between positions 0 and 1 step 0.032 with {\fill[cA] (0,0) circle (1.6pt);}}]
+  (0,4.1) -- (3.6,4.1) .. controls (4.6,4.1) and (5.1,4.95) .. (6.2,5.0);
+\node[note, text=black!70] at (1.9,3.65) {most messages repeat what the cloud could predict};
+% ---------------- (B) ETAT-DT ----------------
+\node[anchor=west, font=\small\bfseries] at (-0.9,3.0) {(B) ETAT-DT: send only when the cloud's guess would be wrong};
+\pic at (0,1.8) {car};
+\node[draw=cE, rounded corners=2pt, note, fill=white] (pv) at (0,1.25) {same predictor};
+\node[twin] (cB1) at (7.3,2.05) {Cloud twin};
+\node[draw=cE, rounded corners=2pt, note, fill=white] (pc) at (7.3,1.15) {same predictor};
+\draw[dashed, cE, line width=0.9pt] (pv.east) -- node[below, note, text=cE] {identical model on both sides} (pc.west);
+\draw[->, line width=1.2pt, cB] (0.75,2.15) -- node[above, note, text=black] {about 1 message/s, only when needed} (6.05,2.15);
+\draw[->, dashed, cB] (6.05,1.92) -- node[below, note, text=cB] {ACK} (0.75,1.92);
+\draw[road] (0,0) -- (3.6,0) .. controls (4.6,0) and (5.1,0.85) .. (6.2,0.9);
+\draw[pathl, postaction={decorate}, decoration={markings,
+   mark=at position 0 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.19 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.38 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.62 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.71 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.80 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.90 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 1 with {\fill[cB] (0,0) circle (2.4pt);}}]
+  (0,0) -- (3.6,0) .. controls (4.6,0) and (5.1,0.85) .. (6.2,0.9);
+% the cloud's straight-ahead prediction drifts away from the real (curving) path
+\draw[cE, dashed, line width=0.8pt, ->] (3.6,0) -- (5.6,0);
+\node[note, text=cE, anchor=north] at (4.9,-0.08) {cloud's prediction};
+\draw[<->, cB, line width=0.7pt] (4.55,0.03) -- (4.55,0.30);
+\node[note, text=cB, anchor=west, align=left] at (4.62,0.55) {drift $>$ 10\,cm\\ $\Rightarrow$ send};
+\node[note, text=black!70] at (1.8,-0.42) {straight road: guess stays right, only a 1\,s heartbeat};
+\node[note, text=black!70, align=left, anchor=west] at (6.5,0.2) {cloud fills the\\ gaps (Hermite)};
+\end{tikzpicture}}
+\caption{How ETAT-DT works (schematic). (A)~A fixed-rate stream sends the full vehicle state 50 times per second, although on a straight road the cloud could predict almost all of it. (B)~In ETAT-DT the vehicle runs the same kinematic predictor as the cloud twin, so it knows what the cloud currently believes. It transmits (orange dots) only when that belief would be more than 10\,cm wrong---here, where the road starts to curve---or once per second as a heartbeat; the cloud acknowledges each message and fills the gaps by smooth reconstruction. Measured rates are in Section~\ref{sec:results}.}
+\label{fig:concept}
+\end{figure}
 
 This paper asks the research question of the approved proposal: \emph{how can an event-triggered adaptive telemetry protocol minimize cellular bandwidth consumption while preserving state-tracking fidelity in an edge--cloud digital twin for autonomous driving?} Its objectives were (O1)~to evaluate motion-derivative trigger thresholds against a 50\,Hz baseline; (O2)~to quantify the payload reduction in low-complexity driving while keeping spatial tracking error below 0.1\,m; and (O3)~to assess how accurately a cloud kinematic model reconstructs the intermediate points between sparse updates. Throughout, we separate two fidelity targets: the \emph{reconstructed} trajectory, which the cloud computes from all received messages for its history log, and the \emph{live} twin, which must estimate the present from messages that have already arrived.
 
@@ -152,13 +203,13 @@ Table~\ref{tab:related} summarizes the related work. Twin-synchronization studie
 \draw[->] (enc.south) |- (pred.east);
 \draw[->] (cpred) -- (ing);
 \draw[->, cB, dashed, thick] ([xshift=-6mm]ing.north) -- ++(0,21mm) -| node[pos=0.25, above, text=cB, font=\footnotesize] {ACK (downlink, 56\,B)} ([xshift=12mm]trig.south);
-\draw[dashed, cE, line width=1pt] (pred.south) |- node[pos=0.72, below, text=cE, font=\footnotesize] {identical model and quantized inputs on both sides} (cpred.west);
+\draw[dashed, cE, line width=1pt] (pred.south) |- (cpred.west);
 \begin{scope}[on background layer]
 \node[grp, fill=cB!3, fit=(sens)(trig)(pred)(enc), label={[font=\small\bfseries]above:Edge (vehicle)}] {};
 \node[grp, draw=cA, fill=cA!12, fit=(cpred)(ing)(live)(log), label={[font=\small\bfseries, text=cA]below:Cloud digital twin}] {};
 \end{scope}
 \end{tikzpicture}}
-\caption{ETAT-DT architecture. The vehicle (top) and the cloud digital twin (bottom, blue) run the same predictor on the same quantized message, so the vehicle knows what the cloud believes and sends only when that belief is about to be wrong; ACKs tell it when an update was lost. Orange: components added relative to a CAM-style pipeline.}
+\caption{ETAT-DT architecture. The vehicle (top) and the cloud digital twin (bottom, blue) run the same predictor on the same quantized message, so the vehicle knows what the cloud believes and sends only when that belief is about to be wrong; ACKs (dashed orange) tell it when an update was lost. Dashed purple: the identical predictor and quantized inputs on both sides. Orange boxes: components added relative to a CAM-style pipeline.}
 \label{fig:arch}
 \end{figure*}
 
