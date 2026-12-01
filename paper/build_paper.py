@@ -525,6 +525,124 @@ Threshold & msg/s & p95/max & msg/s & p95/max \\
 \end{table}"""
 
 
+def fig1():
+    """New Fig. 1: where ETSI CAM and ETAT-DT (A+C+L+R) transmit on a real simulation run (urban seed 0)."""
+    sys.path.insert(0, os.path.join(HERE, "..", "src"))
+    import numpy as np
+    from trajectories import synth_urban, synth_highway_cruise
+    from telemetry import Channel, run_edge
+    W = 90.0
+    tr = synth_urban(0)
+    T = tr["t"]
+    ie, _ = run_edge(tr, "etsi")
+    ch = Channel(np.random.default_rng(7), T[-1] + 0.02, delay="lte_corr", loss=("ge", 0.01, 0.3),
+                 handover=(40.0, 0.05, 0.5))
+    ip, cause, _, _, _ = run_edge(tr, "dr", eps=0.1, la=0.08, channel=ch, ack_timeout=0.25)
+    k = np.flatnonzero(T <= W)
+    path = " ".join(f"({tr['x'][i]:.1f},{tr['y'][i]:.1f})" for i in k[::10])
+    pe = [i for i in ie if T[i] <= W]
+    pp = [i for i in ip if T[i] <= W]
+    me = " ".join(f"({tr['x'][i]:.1f},{tr['y'][i]:.1f})" for i in pe)
+    mp = " ".join(f"({tr['x'][i]:.1f},{tr['y'][i]:.1f})" for i in pp)
+    hw = synth_highway_cruise(0)
+    he, _ = run_edge(hw, "etsi")
+    chh = Channel(np.random.default_rng(7), hw["t"][-1] + 0.02, delay="lte_corr", loss=("ge", 0.01, 0.3),
+                  handover=(40.0, 0.05, 0.5))
+    hp, _, _, _, _ = run_edge(hw, "dr", eps=0.1, la=0.08, channel=chh, ack_timeout=0.25)
+    dur_h = hw["t"][-1] + 0.02
+    return r"""\begin{figure}[!t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.6cm, axis equal image, xlabel={$x$ [m]}, ylabel={$y$ [m]},
+ tick label style={font=\scriptsize}, label style={font=\footnotesize}, grid=major, grid style={black!10},
+ legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west, draw=none, fill=white, fill opacity=0.9, text opacity=1},
+ enlarge x limits=0.03, enlarge y limits=0.12]
+\addplot[black!45, line width=0.8pt] coordinates {""" + path + r"""};
+\addplot[only marks, mark=o, mark size=1.5pt, color=cA] coordinates {""" + me + r"""};
+\addplot[only marks, mark=triangle*, mark size=2.0pt, color=cB] coordinates {""" + mp + r"""};
+\legend{Vehicle path (first """ + f"{W:.0f}" + r"""\,s), ETSI CAM: """ + f"{len(pe)}" + r""" messages, ETAT-DT: """ + f"{len(pp)}" + r""" messages}
+\end{axis}
+\end{tikzpicture}
+\caption{Where messages are sent: the first """ + f"{W:.0f}" + r"""\,s of synthetic urban drive 0, starting from a standstill. ETSI CAM (blue circles) fires on every 4\,m travelled, speed or heading change; ETAT-DT (A+C+L+R, orange triangles, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so it concentrates messages where the vehicle turns or brakes. On highway cruise drive 0 the contrast is larger: """ + f"{len(he) / dur_h:.2f}" + r""" vs.\ """ + f"{len(hp) / dur_h:.2f}" + r""" messages/s.}
+\label{fig:concept}
+\end{figure}"""
+
+
+def repro_table():
+    s = pd.read_csv(os.path.join(RES, "repro_table2_summary.csv"))
+    sep = t("T2_reproduction_separate").set_index("model")
+    j = sep.loc["joint_from_separate"]
+    m5 = s[s.m == 5]
+    e = lambda x: f"{x:.1e}".replace("e-0", "e-")
+    rows = [
+        f"Complete models, $D_{{KL}}$ (16 config.) & {e(s.paper_KL.min())}--{e(s.paper_KL.max())} & {e(s.KL_mean.min())}--{e(s.KL_mean.max())} \\\\",
+        f"Separate models, joint $D_{{KL}}$ & {j.paper_KL:.4f} & {j.repro_KL:.4f} \\\\",
+        f"Separate models, $\\delta$ / max.\\ PDF diff. & {j.paper_delta:.4f} & {j.repro_delta_max:.4f} \\\\",
+        f"CAM rate, $m=5$ [CAM/s] & not reported & {m5.rate.min():.2f}--{m5.rate.max():.2f} \\\\",
+        f"Mean CAM size, $m=5$ [B] & not reported & {m5['size'].min():.0f}--{m5['size'].max():.0f} \\\\",
+        f"CAM payload, $m=5$ [B/s] & not reported & {m5.bps.min():.0f}--{m5.bps.max():.0f} \\\\",
+        "Implementation & MATLAB & Python port, 5 seeds \\\\",
+    ]
+    return r"""\begin{table}[!t]
+\centering
+\caption{Base paper~\cite{molina2020cam} results (as reported) vs.\ our reproduction on this laptop ($5\times10^6$ CAMs per configuration, mean over five seeds).}
+\label{tab:repro}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Quantity & Base paper~\cite{molina2020cam} & Ours \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table}"""
+
+
+def strategies_table():
+    n = R("R4_network2_ci").set_index(["profile", "sys"])
+    m = n2_runs()
+    rl = R("R8_real_pooled_ci").set_index("label")
+    real_lab = {"ETSI CAM (DR twin)": "ETSI CAM (DR twin) [real]", "A+C": "A+C [real]", "A+C+L+R": "A+C+L+R [real]"}
+    rows = []
+    order = [("FIX50 (DR twin)", "FIX50, DR twin", "baseline"), ("ETSI CAM (DR twin)", "ETSI CAM, DR twin", "baseline"),
+             ("A+C", "A+C (core)", "ours"), ("A+B+C", "A+B+C (submitted)", "ours"), ("A+C+L", "A+C+L", "ours"),
+             ("A+C+R", "A+C+R", "ours"), ("A+C+L+R", "A+C+L+R", "best")]
+    for s, nm, kind in order:
+        r = n.loc[("real", s)]
+        x = m.loc[(s, "real")]
+        if s in real_lab:
+            q = rl.loc[real_lab[s]]
+            real = f"{q.msgs_per_s:.2f} & {pct(q.offline_within_0p1, 3)}"
+        else:
+            real = "-- & --"
+        cells = (f"{r.msgs_per_s:.2f} & {r.total_wire_Bps:.0f} & {r.online_p95:.3f} & {r.online_max:.3f} & "
+                 f"{x.offline_rmse:.4f} & {real}")
+        if kind == "best":
+            nm_cells = "\\textbf{" + nm + " (best)} & " + " & ".join("\\textbf{" + c.strip() + "}" for c in cells.split("&"))
+            rows.append("\\rowcolor{cB!12}" + nm_cells + " \\\\")
+        else:
+            rows.append(f"{nm} & {cells} \\\\")
+        if s == "ETSI CAM (DR twin)":
+            rows.append("\\midrule")
+    return r"""\begin{table*}[!t]
+\centering
+\caption{Strategies implemented in this work compared with the two main baselines, under the realistic channel (burst loss, correlated delay, handovers). Synthetic: 31 trajectories; real: 187 comma2k19 segments. B/s: total on-wire bytes including ACKs; max: mean of per-trajectory maxima. The best strategy is A+C+L+R: the lowest live error among our strategies at about 1.1 messages/s, with the reconstruction bound kept on synthetic data.}
+\label{tab:strategies}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{5}{c}{Synthetic + original real segment (31 trajectories)} & \multicolumn{2}{c}{187 real segments} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-8}
+Strategy & msg/s & B/s & Live p95 [m] & Live max [m] & Recon.\ RMSE [m] & msg/s & Recon.\ $\le$0.1\,m [\%] \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table*}"""
+
+
 def tests_text():
     d = R("R5_network2_tests")
     d = d[d.profile == "real"].set_index(["other", "metric"])
@@ -560,7 +678,8 @@ def main():
            "@@CAUSES@@": causes(), "@@PARETO@@": pareto(), "@@DTHETA@@": dtheta(), "@@ABLATION@@": ablation(),
            "@@NETWORK@@": net_txt, "@@LOSSMAX@@": lossmax, "@@CLOUD@@": cloud(), "@@RUNTIME@@": runtime(),
            "@@REALTABLE@@": real_table(), "@@NET2TABLE@@": network2_table(), "@@RATETABLE@@": rate_table(),
-           "@@TESTS@@": tests_text(), "@@REPROTEXT@@": repro().split("\\begin{table}")[0].strip()
+           "@@TESTS@@": tests_text(), "@@FIG1@@": fig1(), "@@REPROTABLE@@": repro_table(),
+           "@@STRATTABLE@@": strategies_table(), "@@REPROTEXT@@": repro().split("\\begin{table}")[0].strip()
            .replace("Table~\\ref{tab:repro} lists the order-5 complete models. ", ""),
            "@@BIB@@": "\n".join(open(b, encoding="utf8").read() for b in BIB.split(","))}
     rep = {k: v for k, v in rep.items() if k in src}

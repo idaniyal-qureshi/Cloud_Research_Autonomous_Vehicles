@@ -14,7 +14,7 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{array}
-\usepackage{xcolor}
+\usepackage[table]{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
 \usepackage{pgfplots}
@@ -45,7 +45,7 @@
 \maketitle
 
 \begin{abstract}
-Cloud digital twins of autonomous vehicles are usually fed by fixed-rate telemetry, often at 50\,Hz, which spends cellular bandwidth and cloud ingestion capacity on motion the cloud could have predicted. We study ETAT-DT, an event-triggered telemetry protocol in which the vehicle runs the same constant-turn-rate-and-acceleration predictor as the cloud twin and transmits only when that prediction drifts by more than $\varepsilon=0.1$\,m (A), with cloud-side cubic Hermite reconstruction of the intermediate states (C), a delay-aware look-ahead (L) and acknowledgement-based loss recovery (R); a motion-derivative pre-trigger (B) is evaluated as an option. We distinguish two fidelity targets: the \emph{reconstructed} trajectory kept in the twin's history and the \emph{live} twin state. On 30 synthetic trajectories and 188 real one-minute comma2k19 segments, against a 50\,Hz stream, fixed-rate downsampling, send-on-delta and the ETSI Cooperative Awareness Message (CAM) rules, ETAT-DT (A+C+L+R) sends 1.09 messages/s under an LTE-like uplink with 1\% loss: 97.8\% fewer than 50\,Hz and 72\% fewer than the CAM rules, and 96.2\% fewer on-wire bytes than 50\,Hz including downlink acknowledgements. On the synthetic trajectories every reconstructed point stays within 0.1\,m (worst point 0.068\,m), also against noise-free ground truth; on the 187 new real segments under a burst-loss, correlated-delay and handover channel the rate is 1.10 messages/s and 99.996\% of reconstructed points are within 0.1\,m (worst point 0.110\,m, in 2 segments). The live twin is bounded by $\varepsilon$ only on an ideal link: with realistic delay and loss its 95th-percentile error is 0.065\,m, the mean per-segment maximum 0.166\,m, and the single worst error 1.74\,m. All code, raw results and scripts that regenerate every number are available at \url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}.
+Cloud digital twins of autonomous vehicles are usually fed by fixed-rate telemetry, often at 50\,Hz, which spends cellular bandwidth and cloud ingestion capacity on motion the cloud could have predicted. We study ETAT-DT, an event-triggered telemetry protocol in which the vehicle runs the same constant-turn-rate-and-acceleration predictor as the cloud twin and transmits only when that prediction drifts by more than $\varepsilon=0.1$\,m (A), with cloud-side cubic Hermite reconstruction of the intermediate states (C), a delay-aware look-ahead (L) and acknowledgement-based loss recovery (R); a motion-derivative pre-trigger (B) is evaluated as an option. We distinguish two fidelity targets: the \emph{reconstructed} trajectory kept in the twin's history and the \emph{live} twin state. On 30 synthetic trajectories and 188 real one-minute comma2k19 segments, against a 50\,Hz stream, fixed-rate downsampling, send-on-delta and the ETSI Cooperative Awareness Message (CAM) rules, ETAT-DT (A+C+L+R) sends 1.09 messages/s under an LTE-like uplink with 1\% loss: 97.8\% fewer than 50\,Hz and 72\% fewer than the CAM rules, and 96.2\% fewer on-wire bytes than 50\,Hz including downlink acknowledgements. On the synthetic trajectories with 1\% loss every reconstructed point stays within 0.1\,m (worst point 0.068\,m), also against noise-free ground truth; on the 187 new real segments under a burst-loss, correlated-delay and handover channel the rate is 1.10 messages/s and 99.996\% of reconstructed points are within 0.1\,m (worst point 0.110\,m, in 2 segments). The live twin is bounded by $\varepsilon$ only on an ideal link: with realistic delay and loss its 95th-percentile error is 0.065\,m, the mean per-segment maximum 0.166\,m, and the single worst error 1.74\,m. All code, raw results and scripts that regenerate every number are available at \url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -58,11 +58,28 @@ Digital twin, edge--cloud computing, event-triggered communication, dead reckoni
 
 The weak point is the uplink. The twin is only as fresh as the state it receives, so the simplest design streams the full vehicle state at a high fixed rate. At 50\,Hz even a compact 28-byte state record costs 1.4\,kB/s of payload and 3.8\,kB/s on the wire per vehicle, and every message must be received, decoded and applied by the cloud. This cost grows linearly with the fleet, on cellular links shared with every other service~\cite{chen2017v2x,garcia2021nr,lu2014connected}. Much of that traffic is redundant: over 20\,ms a vehicle's position is almost exactly what a kinematic model predicts~\cite{lefevre2014,huang2022traj}.
 
-Vehicular networks already use event-triggered state messages. The ETSI Cooperative Awareness Message (CAM) is generated when the vehicle has moved more than 4\,m, changed speed by more than 0.5\,m/s or heading by more than $4^\circ$ since the last CAM, or when 1\,s has passed~\cite{molina2020cam}.\footnote{ETSI EN 302 637-2, \emph{Intelligent Transport Systems; Vehicular Communications; Basic Set of Applications; Part 2: Specification of Cooperative Awareness Basic Service}, V1.4.1, 2019.} These rules react to how far the vehicle has moved, not to how wrong a receiver's prediction has become, so they say nothing about the fidelity of a twin built from them.
+Vehicular networks already use event-triggered state messages. The ETSI Cooperative Awareness Message (CAM) is generated when the vehicle has moved more than 4\,m, changed speed by more than 0.5\,m/s or heading by more than $4^\circ$ since the last CAM, or when 1\,s has passed~\cite{molina2020cam}.\footnote{ETSI EN 302 637-2, \emph{Intelligent Transport Systems; Vehicular Communications; Basic Set of Applications; Part 2: Specification of Cooperative Awareness Basic Service}, V1.4.1, 2019.} These rules react to how far the vehicle has moved, not to how wrong a receiver's prediction has become, so they say nothing about the fidelity of a twin built from them. Fig.~\ref{fig:concept} shows the difference on one urban drive.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.6cm, axis equal image, xlabel={$x$ [m]}, ylabel={$y$ [m]},
+ tick label style={font=\scriptsize}, label style={font=\footnotesize}, grid=major, grid style={black!10},
+ legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west, draw=none, fill=white, fill opacity=0.9, text opacity=1},
+ enlarge x limits=0.03, enlarge y limits=0.12]
+\addplot[black!45, line width=0.8pt] coordinates {(0.0,0.0) (0.0,-0.0) (0.1,-0.0) (0.3,-0.0) (0.5,-0.0) (0.7,-0.0) (1.0,-0.0) (1.3,-0.0) (1.7,-0.0) (2.2,0.0) (2.7,0.0) (3.3,-0.0) (3.9,0.0) (4.6,-0.0) (5.3,0.0) (6.2,0.0) (7.0,0.0) (7.9,-0.0) (8.9,0.0) (9.9,-0.0) (10.9,-0.0) (12.0,-0.0) (13.2,0.0) (14.3,0.0) (15.6,0.0) (16.8,0.0) (18.1,0.0) (19.4,0.0) (20.8,0.0) (22.2,0.0) (23.7,0.0) (25.2,0.0) (26.8,0.0) (28.4,0.0) (30.0,0.0) (31.7,0.0) (33.4,0.0) (35.1,0.0) (36.8,0.1) (38.6,0.1) (40.4,0.1) (42.2,0.1) (44.0,0.1) (45.9,0.1) (47.7,0.1) (49.6,0.1) (51.6,0.1) (53.5,0.1) (55.5,0.1) (57.5,0.1) (59.4,0.0) (61.5,0.0) (63.5,0.0) (65.5,0.0) (67.5,0.0) (69.5,0.0) (71.5,-0.0) (73.6,-0.0) (75.7,-0.0) (77.7,-0.0) (79.8,-0.1) (81.9,-0.1) (84.0,-0.1) (86.0,-0.1) (88.1,-0.1) (90.0,-0.1) (91.9,-0.1) (93.6,-0.1) (95.3,-0.1) (96.9,-0.1) (98.5,-0.2) (99.9,-0.2) (101.3,-0.2) (102.6,-0.2) (103.7,-0.2) (104.8,-0.2) (105.9,-0.2) (106.8,-0.2) (107.7,-0.2) (108.4,-0.2) (109.1,-0.2) (109.7,-0.3) (110.2,-0.3) (110.7,-0.2) (111.0,-0.2) (111.2,-0.3) (111.4,-0.2) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.2) (111.5,-0.2) (111.5,-0.3) (111.5,-0.2) (111.5,-0.3) (111.5,-0.2) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.2) (111.5,-0.3) (111.5,-0.2) (111.5,-0.2) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.2) (111.5,-0.2) (111.5,-0.2) (111.5,-0.2) (111.5,-0.3) (111.5,-0.3) (111.5,-0.2) (111.5,-0.3) (111.5,-0.2) (111.5,-0.2) (111.5,-0.3) (111.5,-0.3) (111.6,-0.3) (111.7,-0.2) (111.8,-0.3) (112.1,-0.3) (112.3,-0.3) (112.7,-0.3) (113.1,-0.3) (113.5,-0.3) (114.0,-0.3) (114.6,-0.3) (115.2,-0.3) (115.8,-0.3) (116.6,-0.3) (117.3,-0.3) (118.1,-0.3) (119.0,-0.3) (119.9,-0.3) (120.8,-0.4) (121.8,-0.4) (122.9,-0.4) (123.9,-0.4) (125.1,-0.4) (126.3,-0.4) (127.5,-0.4) (128.7,-0.5) (130.0,-0.5) (131.4,-0.5) (132.8,-0.5) (134.2,-0.6) (135.7,-0.6) (137.2,-0.6) (138.7,-0.6) (140.3,-0.7) (141.9,-0.7) (143.5,-0.7) (145.1,-0.7) (146.8,-0.8) (148.5,-0.8) (150.3,-0.8) (152.0,-0.9) (153.9,-0.9) (155.7,-0.9) (157.5,-1.0) (159.4,-1.0) (161.3,-1.0) (163.2,-1.1) (165.1,-1.1) (167.1,-1.1) (169.0,-1.2) (171.0,-1.2) (173.0,-1.2) (175.0,-1.3) (176.9,-1.3) (179.0,-1.3) (181.0,-1.4) (183.0,-1.4) (185.0,-1.5) (187.0,-1.5) (189.0,-1.5) (191.0,-1.5) (193.0,-1.6) (195.0,-1.6) (197.0,-1.6) (199.0,-1.7) (201.0,-1.7) (203.1,-1.7) (205.1,-1.8) (207.1,-1.8) (209.0,-1.8) (210.9,-1.9) (212.6,-1.9) (214.3,-1.9) (215.9,-1.9) (217.4,-2.0) (218.8,-2.0) (220.2,-2.0) (221.4,-2.0) (222.6,-2.0) (223.8,-2.1) (224.9,-2.1) (226.0,-2.1) (227.2,-2.0) (228.4,-1.8) (229.5,-1.6) (230.7,-1.2) (231.8,-0.6) (232.8,0.0) (233.8,0.8) (234.7,1.6) (235.5,2.6) (236.2,3.7) (236.8,4.8) (237.3,6.0) (237.7,7.2) (238.2,8.5) (238.6,9.7) (239.0,11.0) (239.5,12.4) (240.0,13.8) (240.5,15.2) (241.0,16.7) (241.5,18.2) (242.0,19.7) (242.5,21.2) (243.1,22.8) (243.6,24.4) (244.2,26.0) (244.7,27.7) (245.3,29.3) (245.9,31.0) (246.4,32.6) (247.0,34.3) (247.6,36.1) (248.2,37.8) (248.7,39.5) (249.3,41.3) (249.9,43.1) (250.5,44.9) (251.1,46.7) (251.8,48.5) (252.4,50.4) (253.0,52.2) (253.6,54.0) (254.3,55.8) (254.8,57.5) (255.4,59.2) (255.9,60.7) (256.4,62.2) (256.9,63.6) (257.3,64.8) (257.7,66.1) (258.1,67.2) (258.5,68.3) (258.8,69.3) (259.1,70.3) (259.5,71.3) (259.9,72.3) (260.3,73.3) (260.9,74.2) (261.5,75.1) (262.2,76.0) (262.9,76.7) (263.8,77.5) (264.7,78.2) (265.7,78.8) (266.8,79.3) (267.9,79.8) (269.0,80.1) (270.2,80.3) (271.5,80.4) (272.7,80.5) (274.0,80.5) (275.3,80.6) (276.6,80.6) (278.0,80.7) (279.4,80.7) (280.8,80.7) (282.2,80.8) (283.7,80.8) (285.2,80.9) (286.7,80.9) (288.3,81.0) (289.9,81.0) (291.5,81.1) (293.2,81.1) (294.9,81.2) (296.6,81.2) (298.3,81.3) (300.1,81.3) (301.8,81.4) (303.6,81.4) (305.4,81.4) (307.2,81.5) (309.1,81.5) (310.9,81.6) (312.8,81.6) (314.7,81.7) (316.4,81.7) (318.2,81.8) (319.8,81.8) (321.4,81.9) (322.8,81.9) (324.2,81.9) (325.5,81.9) (326.7,82.0) (327.9,82.0) (328.9,82.0) (329.9,82.1) (330.8,82.1) (331.7,82.1) (332.4,82.1) (333.1,82.1) (333.7,82.2) (334.2,82.2) (334.6,82.2) (335.0,82.2) (335.3,82.2) (335.5,82.2) (335.7,82.2) (335.8,82.2) (335.9,82.2) (336.1,82.2) (336.2,82.2) (336.3,82.2) (336.4,82.2) (336.5,82.2) (336.6,82.2) (336.8,82.2) (336.9,82.2) (337.0,82.2) (337.1,82.2) (337.3,82.2) (337.4,82.2) (337.5,82.2) (337.6,82.3) (337.7,82.3) (337.9,82.3) (338.0,82.3) (338.1,82.3) (338.2,82.3) (338.4,82.3) (338.5,82.3) (338.6,82.3) (338.7,82.3) (338.8,82.3) (338.9,82.3) (339.1,82.3) (339.2,82.3) (339.3,82.3) (339.4,82.3) (339.6,82.3) (339.7,82.3) (339.8,82.3) (340.0,82.3) (340.2,82.3) (340.5,82.3) (340.8,82.3) (341.2,82.3) (341.7,82.3) (342.3,82.4) (342.9,82.4) (343.5,82.4) (344.2,82.4) (345.0,82.4) (345.8,82.4) (346.8,82.5) (347.7,82.5) (348.8,82.5) (349.9,82.6) (351.0,82.6) (352.1,82.6) (353.4,82.6) (354.6,82.7) (355.9,82.7) (357.2,82.7) (358.6,82.8) (360.0,82.8) (361.4,82.8) (362.8,82.9) (364.3,82.9) (365.8,82.9) (367.4,83.0) (368.9,83.0) (370.5,83.0) (372.1,83.1) (373.8,83.1) (375.5,83.2) (377.2,83.2) (379.0,83.2) (380.8,83.3) (382.6,83.3) (384.5,83.4) (386.4,83.4) (388.2,83.4) (390.2,83.5) (392.1,83.5) (394.0,83.5) (395.9,83.6) (397.7,83.6) (399.4,83.7) (401.0,83.7) (402.5,83.7) (403.9,83.7) (405.2,83.8) (406.4,83.8) (407.7,83.9) (409.0,84.0) (410.2,84.2) (411.5,84.7) (412.7,85.3) (413.7,86.0) (414.7,86.9) (415.5,87.9) (416.2,89.0) (416.8,90.3) (417.2,91.5) (417.5,92.8) (417.9,94.1) (418.2,95.5) (418.5,96.9) (418.8,98.3) (419.2,99.7) (419.5,101.1) (419.9,102.6) (420.2,104.1) (420.6,105.7) (420.9,107.2) (421.3,108.7) (421.7,110.3) (422.0,111.9) (422.4,113.5) (422.8,115.2) (423.2,116.9) (423.6,118.6) (424.0,120.3) (424.4,122.0) (424.8,123.8)};
+\addplot[only marks, mark=o, mark size=1.5pt, color=cA] coordinates {(0.0,0.0) (0.1,-0.0) (0.6,-0.0) (1.1,-0.0) (1.9,0.0) (3.0,-0.0) (4.2,0.0) (5.7,-0.0) (7.5,0.0) (9.9,-0.0) (12.6,-0.0) (16.2,0.0) (19.4,0.0) (23.0,0.0) (26.8,0.0) (30.8,0.0) (35.1,0.0) (39.5,0.1) (44.0,0.1) (48.7,0.1) (53.5,0.1) (58.5,0.1) (63.5,0.0) (67.5,0.0) (71.5,-0.0) (75.7,-0.0) (79.8,-0.1) (84.0,-0.1) (88.1,-0.1) (90.9,-0.1) (93.6,-0.1) (96.1,-0.1) (98.5,-0.2) (100.6,-0.2) (102.6,-0.2) (104.3,-0.2) (105.9,-0.2) (107.2,-0.2) (108.4,-0.2) (109.4,-0.3) (110.2,-0.3) (110.8,-0.2) (111.2,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.2) (111.5,-0.3) (111.5,-0.3) (111.6,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.2) (111.6,-0.3) (111.9,-0.3) (112.5,-0.3) (113.3,-0.3) (114.3,-0.3) (115.5,-0.3) (117.3,-0.3) (119.5,-0.3) (121.8,-0.4) (123.9,-0.4) (126.9,-0.4) (130.0,-0.5) (133.5,-0.5) (137.9,-0.6) (142.7,-0.7) (146.8,-0.8) (151.2,-0.9) (155.7,-0.9) (160.3,-1.0) (165.1,-1.1) (170.0,-1.2) (175.0,-1.3) (179.0,-1.3) (183.0,-1.4) (187.0,-1.5) (191.0,-1.5) (195.0,-1.6) (199.0,-1.7) (203.1,-1.7) (207.1,-1.8) (209.9,-1.8) (212.6,-1.9) (215.1,-1.9) (217.4,-2.0) (219.5,-2.0) (221.4,-2.0) (223.2,-2.1) (226.6,-2.0) (227.8,-1.9) (229.0,-1.7) (230.1,-1.4) (231.2,-0.9) (232.3,-0.3) (233.3,0.4) (234.3,1.2) (235.1,2.1) (235.9,3.1) (236.5,4.2) (237.0,5.4) (238.6,9.7) (239.8,13.1) (241.2,17.4) (242.5,21.2) (243.9,25.2) (245.3,29.3) (246.7,33.5) (248.2,37.8) (249.6,42.2) (251.1,46.7) (252.7,51.3) (254.3,55.8) (255.1,58.4) (255.9,60.7) (256.6,62.9) (257.3,64.8) (257.9,66.7) (258.5,68.3) (259.9,72.3) (260.3,73.3) (260.9,74.2) (261.5,75.1) (262.2,76.0) (262.9,76.7) (263.8,77.5) (264.7,78.2) (265.7,78.8) (266.8,79.3) (267.9,79.8) (269.0,80.1) (270.2,80.3) (272.1,80.5) (276.6,80.6) (280.8,80.7) (285.2,80.9) (289.9,81.0) (294.0,81.2) (298.3,81.3) (302.7,81.4) (307.2,81.5) (311.9,81.6) (316.4,81.7) (319.0,81.8) (321.4,81.9) (323.5,81.9) (325.5,81.9) (327.3,82.0) (328.9,82.0) (330.4,82.1) (331.7,82.1) (332.8,82.1) (333.7,82.2) (334.4,82.2) (335.0,82.2) (335.4,82.2) (335.7,82.2) (336.3,82.2) (336.9,82.2) (337.5,82.2) (338.1,82.3) (338.7,82.3) (339.3,82.3) (340.0,82.3) (340.5,82.3) (341.2,82.3) (342.3,82.4) (343.5,82.4) (345.0,82.4) (346.8,82.5) (348.8,82.5) (351.6,82.6) (354.6,82.7) (358.6,82.8) (362.8,82.9) (367.4,83.0) (372.1,83.1) (376.4,83.2) (380.8,83.3) (385.4,83.4) (390.2,83.5) (395.0,83.6) (397.7,83.6) (400.2,83.7) (401.7,83.7) (403.9,83.7) (405.8,83.8) (408.3,83.9) (409.6,84.1) (410.8,84.4) (412.1,84.9) (413.2,85.6) (414.2,86.5) (415.1,87.4) (415.9,88.5) (416.5,89.6) (417.0,90.9) (417.5,92.8) (418.5,96.9) (419.5,101.1) (420.6,105.7) (421.7,110.3) (422.6,114.4) (423.6,118.6) (424.6,122.9)};
+\addplot[only marks, mark=triangle*, mark size=2.0pt, color=cB] coordinates {(0.0,0.0) (0.7,-0.0) (2.7,0.0) (6.2,0.0) (10.9,-0.0) (16.8,0.0) (23.7,0.0) (31.7,0.0) (40.4,0.1) (49.6,0.1) (59.4,0.0) (69.5,0.0) (79.8,-0.1) (87.3,-0.1) (89.6,-0.1) (91.9,-0.1) (99.9,-0.2) (105.9,-0.2) (107.0,-0.2) (108.0,-0.2) (108.8,-0.2) (111.1,-0.3) (111.5,-0.2) (111.5,-0.2) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.3) (111.5,-0.2) (111.5,-0.3) (111.6,-0.3) (112.9,-0.3) (115.5,-0.3) (119.2,-0.3) (124.2,-0.4) (130.3,-0.5) (137.5,-0.6) (145.5,-0.8) (154.2,-0.9) (163.6,-1.1) (173.4,-1.2) (183.4,-1.4) (193.4,-1.6) (203.1,-1.7) (208.1,-1.8) (216.7,-1.9) (223.2,-2.1) (224.8,-2.1) (226.9,-2.0) (230.6,-1.2) (235.4,2.5) (237.5,6.6) (238.5,9.3) (240.8,16.2) (243.4,23.9) (245.9,31.0) (248.7,39.5) (251.8,48.5) (254.1,55.3) (256.7,63.1) (258.7,69.0) (259.8,72.1) (261.2,74.7) (264.3,77.9) (269.8,80.2) (272.7,80.5) (275.9,80.6) (283.0,80.8) (290.7,81.1) (299.2,81.3) (308.1,81.5) (314.5,81.7) (322.7,81.9) (328.8,82.0) (333.0,82.1) (335.3,82.2) (335.9,82.2) (336.5,82.2) (337.1,82.2) (337.7,82.3) (338.3,82.3) (338.9,82.3) (339.5,82.3) (340.0,82.3) (341.9,82.4) (345.3,82.4) (350.3,82.6) (356.4,82.7) (363.4,82.9) (371.2,83.1) (379.7,83.3) (387.9,83.4) (395.4,83.6) (402.2,83.7) (406.2,83.8) (408.6,83.9) (411.5,84.7) (416.2,89.0) (417.3,92.1) (417.9,94.4) (419.5,101.1) (421.3,108.7) (423.2,116.9)};
+\legend{Vehicle path (first 90\,s), ETSI CAM: 206 messages, ETAT-DT: 104 messages}
+\end{axis}
+\end{tikzpicture}
+\caption{Where messages are sent: the first 90\,s of synthetic urban drive 0, starting from a standstill. ETSI CAM (blue circles) fires on every 4\,m travelled, speed or heading change; ETAT-DT (A+C+L+R, orange triangles, realistic channel) fires only when the cloud's own prediction would drift by more than 0.1\,m, so it concentrates messages where the vehicle turns or brakes. On highway cruise drive 0 the contrast is larger: 5.00 vs.\ 1.10 messages/s.}
+\label{fig:concept}
+\end{figure}
 
 This paper asks the research question of the approved proposal: \emph{how can an event-triggered adaptive telemetry protocol minimize cellular bandwidth consumption while preserving state-tracking fidelity in an edge--cloud digital twin for autonomous driving?} Its objectives were (O1)~to evaluate motion-derivative trigger thresholds against a 50\,Hz baseline; (O2)~to quantify the payload reduction in low-complexity driving while keeping spatial tracking error below 0.1\,m; and (O3)~to assess how accurately a cloud kinematic model reconstructs the intermediate points between sparse updates. Throughout, we separate two fidelity targets: the \emph{reconstructed} trajectory, which the cloud computes from all received messages for its history log, and the \emph{live} twin, which must estimate the present from messages that have already arrived.
 
-\textbf{Contributions.} The building blocks---event-based estimation, dead reckoning and send-on-delta---are established; our contribution is their integration and evaluation for cellular vehicle twins:
+Contributions. The building blocks---event-based estimation, dead reckoning and send-on-delta---are established; our contribution is their integration and evaluation for cellular vehicle twins:
 \begin{enumerate}
 \item a protocol in which the vehicle shares the cloud's kinematic predictor, giving a hard per-sample bound on an ideal link, extended with a delay-aware look-ahead and acknowledgement-based recovery for real links, and cloud Hermite reconstruction (Section~\ref{sec:method});
 \item an open, seeded edge$\rightarrow$network$\rightarrow$cloud evaluation with a common wire format, seven baselines, burst-loss and handover channels, per-trajectory confidence intervals and paired tests, 188 real driving segments, and a reproduction of the CAM models of~\cite{molina2020cam} (Sections~\ref{sec:setup}--\ref{sec:results});
@@ -83,46 +100,80 @@ Vehicular networking has been surveyed extensively~\cite{hartenstein2008,karagia
 \subsection{Event-triggered sampling and estimation}
 Send-on-delta~\cite{miskowicz2006} transmits when a value deviates by $\Delta$ from the last sent value. Event-triggered control~\cite{tabuada2007} and event-based estimation~\cite{wu2013event,trimpe2014,shi2014event,shi2015setvalued} extend the idea to remote estimators: Wu \emph{et al.}~\cite{wu2013event} derive a rate--quality trade-off, Trimpe and D'Andrea~\cite{trimpe2014} trigger on the estimator variance, and Shi \emph{et al.}~\cite{shi2014event,shi2015setvalued} use the absence of a transmission as set-valued information. For vehicles, Dolk \emph{et al.}~\cite{dolk2017platoon} apply event-triggered communication to string-stable platooning. The common insight, which we apply to cloud twins, is that the sender should model what the receiver already knows. Dead reckoning with curvilinear motion models such as constant turn rate and acceleration (CTRA) is the natural shared model for short horizons~\cite{lefevre2014,huang2022traj,gonzalez2016,paden2016,schwarting2018,yurtsever2020}; onboard localization reaches centimetre level~\cite{kuutti2018}.
 
+\begin{table*}[!t]
+\centering
+\caption{What related work provides and what it is missing for bandwidth-efficient, accuracy-bounded telemetry to a cloud vehicle twin.}
+\label{tab:related}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}p{2.6cm}p{2.3cm}p{5.6cm}p{6.6cm}@{}}
+\toprule
+Work & Area & What it provides & What is missing for our problem \\
+\midrule
+Alam \& El Saddik~\cite{alam2017c2ps} & Digital-twin architecture & Reference model for cloud-based cyber-physical twins, with a vehicular prototype & No uplink-rate policy and no per-message position-error bound \\
+Wang \emph{et al.}~\cite{wang2022mdt} & Mobility digital twin & Concept, architecture and case study of a mobility twin with an edge--cloud split & Assumes the state stream is given; no telemetry trigger or accuracy bound \\
+Li \emph{et al.}~\cite{li2025dtsync} & Twin synchronization & Delay-aware twin synchronization in mobile edge networks with semantic communication and learned resource allocation & Optimizes synchronization delay, not the spatial error of a vehicle twin; no trajectory reconstruction \\
+Zhang \emph{et al.}~\cite{zhang2022adt} & Vehicular edge computing & Adaptive digital twin used to drive multi-agent offloading decisions & Uses the twin for offloading; does not address telemetry rate or twin fidelity \\
+Loubany \emph{et al.}~\cite{loubany2025aodt} & Synchronization metrics & Review of metrics from age of information to age of digital twin & A metrics review; no protocol or evaluation on vehicle data \\
+\midrule
+Molina-Masegosa \emph{et al.}~\cite{molina2020cam} (base paper) & CAM traffic modelling & Empirical Markov models of real CAM intervals and sizes from two manufacturers, with open code & Models traffic only; says nothing about how accurately a receiver knows the vehicle's position \\
+Bauder \emph{et al.}~\cite{bauder2023cam} & CAM measurement & CAM generation frequencies and trigger causes of commercially deployed vehicles in real traffic & Measurement study; no receiver-side accuracy or twin \\
+Thandavarayan \emph{et al.}~\cite{thandavarayan2020cpm} & Message generation rules & Generation rules for collective-perception messages that reduce the message rate & V2V perception sharing; no position-error bound for a remote twin \\
+\midrule
+Miskowicz~\cite{miskowicz2006} & Event-based sampling & Send-on-delta: report when a value changes by a threshold & Triggers on the sender's own change, not on the receiver's prediction error (saves only 5.9\% here) \\
+Wu \emph{et al.}~\cite{wu2013event}, Trimpe \& D'Andrea~\cite{trimpe2014}, Shi \emph{et al.}~\cite{shi2014event,shi2015setvalued} & Event-based estimation & Sensor-side triggers for remote estimators, rate--quality trade-offs, variance-based and set-valued formulations & Linear-Gaussian settings; no vehicle kinematics, cellular delay and loss, or cloud reconstruction \\
+Dolk \emph{et al.}~\cite{dolk2017platoon} & Vehicle control & Event-triggered communication with string stability for platooning & A control-loop guarantee over V2V, not a position bound for a cloud twin \\
+\midrule
+\textbf{This work} & Vehicle twin telemetry & Shared-predictor trigger with an $\varepsilon$ bound, delay-aware look-ahead, ACK recovery and Hermite reconstruction; evaluated against 50\,Hz and ETSI CAM on synthetic and 188 real segments; open code & Live-twin bound not guaranteed under delay and loss; network simulated; real data mostly highway \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
 \subsection{Research gap}
-Twin-synchronization studies~\cite{li2025dtsync,loubany2025aodt,zhang2022adt} optimize freshness, delay or offloading but not a per-message position-error bound; message-generation rules~\cite{molina2020cam,bauder2023cam,thandavarayan2020cpm,lara2021vru} trigger on motion or channel load; event-based estimation~\cite{wu2013event,trimpe2014,shi2014event,shi2015setvalued} and event-triggered platooning~\cite{dolk2017platoon} give the principle for linear or control-loop settings. Within the literature reviewed here (the references of this paper, selected by Crossref and web searches on digital-twin synchronization, vehicular message generation and event-triggered estimation), we found no openly reproducible study that combines a vehicle-side shared kinematic predictor with an explicit position-error bound, cloud reconstruction of intermediate states, loss recovery, and a measured comparison against 50\,Hz streaming and the ETSI CAM rules on real driving data. We do not claim this search is exhaustive.
+Table~\ref{tab:related} summarizes the related work. Twin-synchronization studies~\cite{li2025dtsync,loubany2025aodt,zhang2022adt} optimize freshness, delay or offloading but not a per-message position-error bound; message-generation rules~\cite{molina2020cam,bauder2023cam,thandavarayan2020cpm,lara2021vru} trigger on motion or channel load; event-based estimation~\cite{wu2013event,trimpe2014,shi2014event,shi2015setvalued} and event-triggered platooning~\cite{dolk2017platoon} give the principle for linear or control-loop settings. Within the literature reviewed here (the references of this paper, selected by Crossref and web searches on digital-twin synchronization, vehicular message generation and event-triggered estimation), we found no openly reproducible study that combines a vehicle-side shared kinematic predictor with an explicit position-error bound, cloud reconstruction of intermediate states, loss recovery, and a measured comparison against 50\,Hz streaming and the ETSI CAM rules on real driving data. We do not claim this search is exhaustive.
 
 % =============================================================================================
-\section{System Model and Protocol}\label{sec:method}
+\section{Methodology}\label{sec:method}
 
 \begin{figure*}[!t]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  font=\footnotesize, >=Stealth,
-  box/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, inner sep=3pt, fill=white},
-  new/.style={box, draw=cB, line width=0.9pt, fill=cB!8},
-  grp/.style={draw=black!40, dashed, rounded corners=4pt, inner sep=5pt}]
-\node[box] (sens) {Onboard state\\ estimate $s_k$ @ 50\,Hz\\ $(x,y,\psi,v,a,\omega,\delta)$};
-\node[new, right=6mm of sens] (trig) {A: $\|p_k-\hat p_k\|>\varepsilon$\quad L: $\|f(s_k,\ell)-\hat p(t_k{+}\ell)\|>\varepsilon$\\ R: no ACK after $T_{\mathrm{ack}}$\quad (B: optional)\\ Heartbeat: $t_k-t_j\ge T_{\max}$};
-\node[box, below=4mm of trig] (pred) {Shared CTRA predictor\\ $\hat p(t)=f(m_j,\,t-t_j)$};
-\node[box, right=6mm of trig] (enc) {Quantize +\\ 28-byte record};
-\node[box, right=8mm of enc] (net) {Cellular uplink\\ delay, loss,\\ handover};
-\node[box, right=8mm of net] (ing) {Cloud ingest\\ (decode, update)};
-\node[box, right=6mm of ing, yshift=6mm] (live) {Live twin:\\ CTRA to “now”};
-\node[new, right=6mm of ing, yshift=-9mm] (log) {Trajectory log (C):\\ Hermite reconstruction};
-\node[box, below=4mm of ing] (cpred) {Same CTRA predictor};
-\draw[->] (sens) -- (trig);
-\draw[->] (trig) -- (enc);
-\draw[->] (enc) -- (net);
-\draw[->] (net) -- (ing);
-\draw[->] (ing) |- (live);
-\draw[->] (ing) |- (log);
+  font=\small, >=Stealth,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=10mm, inner sep=4pt, fill=white},
+  new/.style={box, draw=cB, line width=1pt, fill=cB!10},
+  twin/.style={box, draw=cA, line width=0.8pt, fill=white},
+  grp/.style={draw=black!45, dashed, rounded corners=5pt, inner sep=7pt}]
+% edge (vehicle) row
+\node[box] (sens) {Onboard state estimate\\ $s_k=(x,y,\psi,v,a,\omega,\delta)$\\ at 50\,Hz};
+\node[new, right=9mm of sens] (trig) {\textbf{Edge trigger}\\ A: $\|p_k-\hat p_k\|>\varepsilon$\\ L: $\|f(s_k,\ell)-\hat p(t_k{+}\ell)\|>\varepsilon$\\ R: no ACK after $T_{\mathrm{ack}}$;\ heartbeat $T_{\max}$\\ (B: optional)};
+\node[box, right=9mm of trig] (enc) {Quantize\\ 28-byte record};
+\node[box, below=7mm of trig] (pred) {Shared CTRA predictor\\ $\hat p(t)=f(m_j,\,t-t_j)$};
+% network
+\node[box, right=12mm of enc, fill=black!4] (net) {Cellular uplink\\ delay, loss,\\ handover};
+% cloud digital twin row
+\node[twin, below=30mm of net] (ing) {Cloud ingest\\ (decode, update)};
+\node[twin, left=12mm of ing] (cpred) {Same CTRA\\ predictor};
+\node[twin, right=9mm of ing, yshift=8mm] (live) {Live twin:\\ CTRA to “now”};
+\node[new, right=9mm of ing, yshift=-8mm] (log) {Trajectory log (C):\\ Hermite reconstruction};
+\draw[->, thick] (sens) -- (trig);
+\draw[->, thick] (trig) -- (enc);
+\draw[->, thick] (enc) -- (net);
+\draw[->, thick] (net) -- node[right, font=\footnotesize, align=left] {state\\ messages} (ing);
+\draw[->, thick] (ing.east) -- ++(4mm,0) |- (live.west);
+\draw[->, thick] (ing.east) -- ++(4mm,0) |- (log.west);
 \draw[->] (pred) -- (trig);
 \draw[->] (enc.south) |- (pred.east);
-\draw[->, cB, dashed] (ing.north) -- ++(0,6mm) -| node[pos=0.25, above, text=cB] {ACK (downlink, 56\,B)} (trig.north);
-\draw[dashed, cE, line width=0.8pt] (pred.south) -- ++(0,-3mm) -| (cpred.south) node[pos=0.25, below, text=cE] {identical model and quantized inputs on both sides};
 \draw[->] (cpred) -- (ing);
+\draw[->, cB, dashed, thick] ([xshift=-5mm]ing.north) -- ++(0,13mm) -| node[pos=0.27, above, text=cB, font=\footnotesize] {ACK (downlink, 56\,B)} ([xshift=8mm]trig.south);
+\draw[dashed, cE, line width=1pt] (pred.south) |- node[pos=0.75, below, text=cE, font=\footnotesize] {identical model and quantized inputs} (cpred.west);
 \begin{scope}[on background layer]
-\node[grp, fit=(sens)(trig)(pred)(enc), label={[font=\footnotesize\bfseries]above:Edge (vehicle)}] {};
-\node[grp, fit=(ing)(live)(log)(cpred), label={[font=\footnotesize\bfseries]above:Cloud digital twin}] {};
+\node[grp, fill=cB!3, fit=(sens)(trig)(pred)(enc), label={[font=\small\bfseries]above:Edge (vehicle)}] {};
+\node[grp, draw=cA, fill=cA!12, fit=(cpred)(ing)(live)(log), label={[font=\small\bfseries, text=cA]below:Cloud digital twin}] {};
 \end{scope}
 \end{tikzpicture}}
-\caption{ETAT-DT architecture. The vehicle and the cloud run the same predictor on the same quantized message, so the vehicle knows what the cloud believes and sends only when that belief is about to be wrong; ACKs tell it when an update was lost. Orange: components relative to a CAM-style pipeline.}
+\caption{ETAT-DT architecture. The vehicle (top) and the cloud digital twin (bottom, blue) run the same predictor on the same quantized message, so the vehicle knows what the cloud believes and sends only when that belief is about to be wrong; ACKs tell it when an update was lost. Orange: components added relative to a CAM-style pipeline.}
 \label{fig:arch}
 \end{figure*}
 
@@ -205,10 +256,58 @@ The revision comprises 6{,}640 synthetic runs (main 560, ablation 560, sweeps 1{
 
 % =============================================================================================
 \section{Reproducing the CAM Baseline}\label{sec:repro}
-To ground the ETSI baseline in real traffic, we ported the official MATLAB CAM generator of~\cite{molina2020cam} (\texttt{msepulcre/CAM-model}, commit \texttt{1570cdb}) to Python and regenerated its Table~II: $5\times10^6$ CAMs per configuration for two manufacturers, four scenarios and Markov orders $m\in\{1,5\}$, over five seeds, compared with the published trace PDFs (the raw traces are not public). The structural result of~\cite{molina2020cam}, that separate size and interval models lose their correlation and therefore miss the joint distribution, reproduces within 10\%: the joint PDF implied by the separate models has $D_{KL}=0.1201$ against the paper's 0.1093, and a maximum absolute PDF difference of 0.0503 against the paper's $\delta=0.0485$. The complete models match the trace PDFs with $D_{KL}$ between 4.1e-06 and 1.7e-05 over all 16 configurations (2.6e-05 to 3.1e-04 in the paper). Our values are smaller because the published PDFs, unlike the raw traces, already exclude rare message sizes, and because with about 40--50 symbols and $5\times10^6$ samples the expected divergence of a perfect sampler is only a few $10^{-6}$. The same generated CAMs give the traffic the CAM rules imply in practice: 2.06--2.98 CAMs/s with mean sizes of 297--421\,B, i.e.\ 692--997\,B/s of payload per vehicle, and only 2--7\% of intervals at the 100\,ms minimum. We use these figures for the fleet estimate in Section~\ref{sec:results}.
+To ground the ETSI baseline in real traffic, we ported the official MATLAB CAM generator of~\cite{molina2020cam} (\texttt{msepulcre/CAM-model}, commit \texttt{1570cdb}) to Python and regenerated its Table~II: $5\times10^6$ CAMs per configuration for two manufacturers, four scenarios and Markov orders $m\in\{1,5\}$, over five seeds, compared with the published trace PDFs (the raw traces are not public). Table~\ref{tab:repro} sets the base paper's reported results against ours. The structural result of~\cite{molina2020cam}, that separate size and interval models lose their correlation and therefore miss the joint distribution, reproduces within 10\%: the joint PDF implied by the separate models has $D_{KL}=0.1201$ against the paper's 0.1093, and a maximum absolute PDF difference of 0.0503 against the paper's $\delta=0.0485$. The complete models match the trace PDFs with $D_{KL}$ between 4.1e-06 and 1.7e-05 over all 16 configurations (2.6e-05 to 3.1e-04 in the paper). Our values are smaller because the published PDFs, unlike the raw traces, already exclude rare message sizes, and because with about 40--50 symbols and $5\times10^6$ samples the expected divergence of a perfect sampler is only a few $10^{-6}$. The same generated CAMs give the traffic the CAM rules imply in practice: 2.06--2.98 CAMs/s with mean sizes of 297--421\,B, i.e.\ 692--997\,B/s of payload per vehicle, and only 2--7\% of intervals at the 100\,ms minimum. We use these figures for the fleet estimate in Section~\ref{sec:results}.
+
+\begin{table}[!t]
+\centering
+\caption{Base paper~\cite{molina2020cam} results (as reported) vs.\ our reproduction on this laptop ($5\times10^6$ CAMs per configuration, mean over five seeds).}
+\label{tab:repro}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Quantity & Base paper~\cite{molina2020cam} & Ours \\
+\midrule
+Complete models, $D_{KL}$ (16 config.) & 2.6e-5--3.1e-4 & 4.1e-6--1.7e-5 \\
+Separate models, joint $D_{KL}$ & 0.1093 & 0.1201 \\
+Separate models, $\delta$ / max.\ PDF diff. & 0.0485 & 0.0503 \\
+CAM rate, $m=5$ [CAM/s] & not reported & 2.06--2.98 \\
+Mean CAM size, $m=5$ [B] & not reported & 297--421 \\
+CAM payload, $m=5$ [B/s] & not reported & 692--997 \\
+Implementation & MATLAB & Python port, 5 seeds \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % =============================================================================================
 \section{Results}\label{sec:results}
+
+\subsection{Summary: base paper, our implementation and the best strategy}
+Our results fall into three groups. (i)~\emph{Base paper reproduction} (Section~\ref{sec:repro}, Table~\ref{tab:repro}): the CAM traffic models of~\cite{molina2020cam}, which report only message statistics and no twin accuracy. (ii)~\emph{Baselines we implemented}: fixed-rate streaming, send-on-delta and the ETSI CAM rules, the trigger family the base paper models. (iii)~\emph{Our strategies}: A+C, A+B+C, A+B$_r$+C, A+C+L, A+C+R and A+C+L+R. Table~\ref{tab:strategies} compares our strategies with the two main baselines under the realistic channel. The \textbf{best strategy is A+C+L+R}: it has the lowest live error of our strategies (p95 0.068\,m on the i.i.d.\ channel, mean per-trajectory maximum 0.218\,m under the realistic one) at about 1.1 messages/s, and it keeps every reconstructed synthetic point within 0.1\,m under the i.i.d.\ 1\% and realistic channels (worst points 0.068 and 0.083\,m). A+C is slightly cheaper but has a much larger live worst case; A+B+C and A+B$_r$+C send more messages without a better bound. The following subsections give the details.
+
+\begin{table*}[!t]
+\centering
+\caption{Strategies implemented in this work compared with the two main baselines, under the realistic channel (burst loss, correlated delay, handovers). Synthetic: 31 trajectories; real: 187 comma2k19 segments. B/s: total on-wire bytes including ACKs; max: mean of per-trajectory maxima. The best strategy is A+C+L+R: the lowest live error among our strategies at about 1.1 messages/s, with the reconstruction bound kept on synthetic data.}
+\label{tab:strategies}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{5}{c}{Synthetic + original real segment (31 trajectories)} & \multicolumn{2}{c}{187 real segments} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-8}
+Strategy & msg/s & B/s & Live p95 [m] & Live max [m] & Recon.\ RMSE [m] & msg/s & Recon.\ $\le$0.1\,m [\%] \\
+\midrule
+FIX50, DR twin & 50.00 & 3800 & 0.014 & 0.062 & 0.0042 & -- & -- \\
+ETSI CAM, DR twin & 3.93 & 299 & 0.024 & 0.276 & 0.0075 & 4.55 & 100.000 \\
+\midrule
+A+C (core) & 1.05 & 80 & 0.082 & 0.438 & 0.0121 & 1.05 & 99.993 \\
+A+B+C (submitted) & 1.27 & 97 & 0.069 & 0.300 & 0.0115 & -- & -- \\
+A+C+L & 1.08 & 82 & 0.071 & 0.304 & 0.0119 & -- & -- \\
+A+C+R & 1.08 & 142 & 0.080 & 0.256 & 0.0117 & -- & -- \\
+\rowcolor{cB!12}\textbf{A+C+L+R (best)} & \textbf{1.11} & \textbf{145} & \textbf{0.069} & \textbf{0.218} & \textbf{0.0117} & \textbf{1.10} & \textbf{99.996} \\
+\bottomrule
+\end{tabular}
+\end{table*}
 
 \subsection{Main comparison (i.i.d.\ network, 1\% loss)}
 Table~\ref{tab:main} gives the overall results on the 31 trajectories, under the unchanged network model of the first version. The core trigger A+C sends 1.05 msg/s and A+B+C 1.27, against 50 for FIX50 and 3.93 for the CAM rules; all three keep every reconstructed point within 0.1\,m (worst points: A+C 0.098\,m, A+B+C 0.075\,m). Bootstrap intervals are narrow: A+B+C 1.27 msg/s [1.24, 1.31], A+C 1.05 [1.05, 1.05], ETSI 3.93 [3.90, 3.97]. A 50\,Hz stream shown with a ZOH twin is 1.15\,m RMSE behind the vehicle because a 40\,ms delay at highway speed is already more than 1\,m; send-on-delta at 0.1\,m saves only 5.9\% because the vehicle moves 0.6\,m per sample on highways.
@@ -506,7 +605,12 @@ A+B+C & 1.27 & 12{,}742 & 0.27 & 0.35 & 0.21 \\
 ETAT-DT lets an autonomous vehicle transmit its state only when the cloud's own kinematic prediction is about to exceed a 0.1\,m error, and lets the cloud reconstruct the states in between. Across 9{,}445 simulation runs on synthetic trajectories and 188 real driving segments it sent about one message per second, roughly 97\% less than a 50\,Hz stream and about three quarters less than the ETSI CAM rules, with every reconstructed point within 0.1\,m on synthetic data and 99.996\% on real data. The bound on the \emph{live} twin holds only on an ideal link; delay-aware triggering and acknowledgements reduce but do not remove its violations under realistic delay and loss, which remains the main open problem. All numbers can be regenerated from the public repository.
 
 \section*{Data and Code Availability}
-Code, raw per-run CSV files, aggregated tables and the scripts that regenerate every number: \url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}. External inputs: \texttt{msepulcre/CAM-model} at commit \texttt{1570cdb} (GPL-3.0) and the comma2k19 dataset (MIT). The code is released under GPL-3.0.
+\begin{itemize}
+\item \emph{Dataset (real driving data):} comma2k19 by comma.ai, MIT licence. The original segment is the \texttt{Example\_1} segment of \url{https://github.com/commaai/comma2k19} (commit \texttt{4c7f1a6}); the 187 additional segments are from \texttt{Chunk\_1} of \url{https://huggingface.co/datasets/commaai/comma2k19}.
+\item \emph{Dataset (synthetic):} the 30 synthetic trajectories are generated by \texttt{src/trajectories.py} in our repository (seeds 0--9 per scenario).
+\item \emph{Base paper code and models (CAM-model):} the official MATLAB generator and Markov model files of the base paper~\cite{molina2020cam}, \url{https://github.com/msepulcre/CAM-model} (commit \texttt{1570cdb}, GPL-3.0); our Python port is \texttt{src/cam\_model.py}.
+\item \emph{Our code repository (this paper):} \url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}: protocol and simulation code, raw per-run CSV files, aggregated tables, and the scripts that regenerate every number and table in this paper (\texttt{run\_all.sh}). Released under GPL-3.0 because it ports GPL-3.0 code.
+\end{itemize}
 
 % =============================================================================================
 \begin{thebibliography}{99}
