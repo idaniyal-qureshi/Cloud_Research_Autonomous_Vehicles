@@ -187,14 +187,14 @@ Table~\ref{tab:related} summarizes the related work. Twin-synchronization studie
 \renewcommand{\arraystretch}{1.1}
 \begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.0cm}c@{}}
 \toprule
-& Component & What it does & In ETAT-DT \
+& Component & What it does & In ETAT-DT \\
 \midrule
-A & Shared-model dead-reckoning trigger (Sec.~\ref{sec:compA}) & Send when the cloud's CTRA prediction drifts by more than $\varepsilon=0.1$\,m, or after a 1\,s heartbeat & Yes \
-C & Cloud Hermite reconstruction (Sec.~\ref{sec:compC}) & Rebuild every 50\,Hz state between two received messages & Yes \
-L & Delay-aware look-ahead (Sec.~\ref{sec:compL}) & Also send if the prediction would drift by more than $\varepsilon$ 80\,ms ahead & Yes \
-R & ACK-based loss recovery (Sec.~\ref{sec:compR}) & Re-send if no ACK arrives within 250\,ms & Yes \
-B & Change trigger (Sec.~\ref{sec:compB}) & Send when steering or acceleration has changed since the last message & Optional \
-B$_r$ & Rate trigger (Sec.~\ref{sec:compB}) & Send when steering rate or jerk exceeds a threshold & Optional \
+A & Shared-model dead-reckoning trigger (Sec.~\ref{sec:compA}) & Send when the cloud's CTRA prediction drifts by more than $\varepsilon=0.1$\,m, or after a 1\,s heartbeat & Yes \\
+C & Cloud Hermite reconstruction (Sec.~\ref{sec:compC}) & Rebuild every 50\,Hz state between two received messages & Yes \\
+L & Delay-aware look-ahead (Sec.~\ref{sec:compL}) & Also send if the prediction would drift by more than $\varepsilon$ 80\,ms ahead & Yes \\
+R & ACK-based loss recovery (Sec.~\ref{sec:compR}) & Re-send if no ACK arrives within 250\,ms & Yes \\
+B & Change trigger (Sec.~\ref{sec:compB}) & Send when steering or acceleration has changed since the last message & Optional \\
+B$_r$ & Rate trigger (Sec.~\ref{sec:compB}) & Send when steering rate or jerk exceeds a threshold & Optional \\
 \bottomrule
 \end{tabular}
 \end{table}

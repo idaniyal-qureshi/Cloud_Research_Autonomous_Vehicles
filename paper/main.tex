@@ -171,20 +171,21 @@ Table~\ref{tab:related} summarizes the related work. Twin-synchronization studie
 \renewcommand{\arraystretch}{1.1}
 \begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.0cm}c@{}}
 \toprule
-& Component & What it does & In ETAT-DT \
+& Component & What it does & In ETAT-DT \\
 \midrule
-A & Shared-model dead-reckoning trigger (Sec.~\ref{sec:compA}) & Send when the cloud's CTRA prediction drifts by more than $\varepsilon=0.1$\,m, or after a 1\,s heartbeat & Yes \
-C & Cloud Hermite reconstruction (Sec.~\ref{sec:compC}) & Rebuild every 50\,Hz state between two received messages & Yes \
-L & Delay-aware look-ahead (Sec.~\ref{sec:compL}) & Also send if the prediction would drift by more than $\varepsilon$ 80\,ms ahead & Yes \
-R & ACK-based loss recovery (Sec.~\ref{sec:compR}) & Re-send if no ACK arrives within 250\,ms & Yes \
-B & Change trigger (Sec.~\ref{sec:compB}) & Send when steering or acceleration has changed since the last message & Optional \
-B$_r$ & Rate trigger (Sec.~\ref{sec:compB}) & Send when steering rate or jerk exceeds a threshold & Optional \
+A & Shared-model dead-reckoning trigger (Sec.~\ref{sec:compA}) & Send when the cloud's CTRA prediction drifts by more than $\varepsilon=0.1$\,m, or after a 1\,s heartbeat & Yes \\
+C & Cloud Hermite reconstruction (Sec.~\ref{sec:compC}) & Rebuild every 50\,Hz state between two received messages & Yes \\
+L & Delay-aware look-ahead (Sec.~\ref{sec:compL}) & Also send if the prediction would drift by more than $\varepsilon$ 80\,ms ahead & Yes \\
+R & ACK-based loss recovery (Sec.~\ref{sec:compR}) & Re-send if no ACK arrives within 250\,ms & Yes \\
+B & Change trigger (Sec.~\ref{sec:compB}) & Send when steering or acceleration has changed since the last message & Optional \\
+B$_r$ & Rate trigger (Sec.~\ref{sec:compB}) & Send when steering rate or jerk exceeds a threshold & Optional \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Problem definition}
-Table~ef{tab:components} lists the protocol components used throughout the paper; the recommended configuration ETAT-DT is A+C+L+R.
+Table~
+ef{tab:components} lists the protocol components used throughout the paper; the recommended configuration ETAT-DT is A+C+L+R.
 
 The vehicle's onboard state estimate $s_k=(x_k,y_k,\psi_k,v_k,a_k,\omega_k,\delta_k)$---position $p_k=(x_k,y_k)$, heading, speed, longitudinal acceleration, yaw rate and steering-wheel angle---is available at $t_k=k\Delta t$, $\Delta t=20$\,ms. The edge chooses the samples $\mathcal{T}$ it transmits; the cloud forms an estimate $\hat p(t)$ from the messages it has received. The goal is
 \begin{equation}
