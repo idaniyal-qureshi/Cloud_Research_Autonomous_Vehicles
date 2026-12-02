@@ -69,6 +69,11 @@ Contributions. The building blocks---event-based estimation, dead reckoning and 
 \item a clear statement of where the 0.1\,m bound holds (reconstruction; live twin on an ideal link) and where it does not (live twin under delay and loss).
 \end{enumerate}
 
+The rest of the paper is organized as follows. Section~\ref{sec:related} reviews related work and states the research gap; Section~\ref{sec:method} presents the proposed method; Section~\ref{sec:setup} describes the data, network models, baselines and statistics; Section~\ref{sec:repro} reproduces the base paper~\cite{molina2020cam}; Section~\ref{sec:results} reports the experiments on synthetic and real driving data; Section~\ref{sec:discussion} discusses the limitations; and Section~\ref{sec:conclusion} concludes with future work.
+
+% =============================================================================================
+\section{Background and Related Work}\label{sec:related}
+
 \begin{figure}[!t]
 \centering
 \resizebox{\columnwidth}{!}{%
@@ -122,11 +127,6 @@ Contributions. The building blocks---event-based estimation, dead reckoning and 
 \caption{How ETAT-DT works (schematic). (A)~A fixed-rate stream sends the vehicle state 50 times per second, mostly repeating what the cloud could predict. (B)~ETAT-DT runs the cloud's predictor in the vehicle and sends only when the cloud's guess would be more than 10\,cm wrong, plus a 1\,s heartbeat; the cloud fills the gaps.}
 \label{fig:concept}
 \end{figure}
-
-The rest of the paper is organized as follows. Section~\ref{sec:related} reviews related work and states the research gap; Section~\ref{sec:method} presents the proposed method; Section~\ref{sec:setup} describes the data, network models, baselines and statistics; Section~\ref{sec:repro} reproduces the base paper~\cite{molina2020cam}; Section~\ref{sec:results} reports the experiments on synthetic and real driving data; Section~\ref{sec:discussion} discusses the limitations; and Section~\ref{sec:conclusion} concludes with future work.
-
-% =============================================================================================
-\section{Background and Related Work}\label{sec:related}
 
 \subsection{Digital twins and their synchronization}
 Surveys of digital twins agree on three elements: a physical entity, its virtual model, and the data connection that keeps them synchronized~\cite{tao2019,jones2020,fuller2020}; Rasheed \emph{et al.}~\cite{rasheed2020} stress that a twin's value depends on that synchronization and on the models that fill the gaps between observations. Alam and El Saddik~\cite{alam2017c2ps} proposed C2PS, a reference architecture in which each physical thing has a cloud twin, with a vehicular variant; Minerva \emph{et al.}~\cite{minerva2020} and Wu \emph{et al.}~\cite{wu2021dtn} survey twin architectures in the IoT and in networks; Wang \emph{et al.}~\cite{wang2022mdt} define a mobility digital twin with an edge--cloud split. Synchronization itself has become a research topic: Loubany \emph{et al.}~\cite{loubany2025aodt} review metrics that move from the age of information~\cite{yates2021aoi} to an age of the digital twin, Li \emph{et al.}~\cite{li2025dtsync} minimize twin synchronization delay in mobile edge networks with semantic communication and learned resource allocation, and Zhang \emph{et al.}~\cite{zhang2022adt} use an adaptive twin of a vehicular edge network to drive multi-agent offloading. These works optimize \emph{when and how fast} twin data can be delivered or what the twin is used for; none of them bounds the \emph{spatial} error of a vehicle twin per transmitted message, which is our focus.
