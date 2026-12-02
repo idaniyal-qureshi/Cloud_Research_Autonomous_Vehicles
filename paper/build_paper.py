@@ -314,7 +314,7 @@ def cloud():
     f50 = fl.loc["FIX50 (ZOH twin)"]; pr = fl.loc["A+B+C (proposed)"]
     txt = rf"""We measured the cost of the cloud side on the author's laptop with a single-process Python twin service. Decoding a 28-byte record and updating the twin takes {mi['ingest_us_per_msg']:.1f}\,$\mu$s of CPU per message (100{{,}}000 messages); a live query, i.e.\ CTRA prediction to the current time, takes {mi['query_us']:.1f}\,$\mu$s; and Hermite reconstruction takes about {mi['recon_us_per_vehicle_second'] / 1000:.1f}\,ms per vehicle-second of 50\,Hz trajectory. (The Windows process-time counter advances in steps of about 15.6\,ms; the ingest and query figures span 20--100 such steps, whereas the reconstruction figure spans only two and is therefore coarse.) In a UDP loopback test at {u['offered_dgram_per_s']:,} datagrams/s offered load, the server received {u['received']:,} of {u['sent']:,} datagrams (loss {100 * u['loss_frac']:.2f}\%) at {u['server_cpu_us_per_msg']:.1f}\,$\mu$s of server CPU per message including socket calls. On the edge, the A+B+C trigger costs {t('T4_main_overall').set_index('label').loc['A+B+C (proposed)'].edge_us_per_tick:.1f}\,$\mu$s per 50\,Hz sample in vectorised Python.
 
-Table~\ref{{tab:fleet}} scales these measured costs to a fleet of 10{{,}}000 vehicles. At 50\,Hz the fleet produces 500{{,}}000 messages/s, which needs {f50.ingest_vcpu:.1f} vCPUs for ingestion alone at the measured per-message cost and {f50.fleet_TB_per_month_2h_day:.2f}\,TB of uplink traffic per month at two driving hours per day. A+B+C needs {pr.ingest_vcpu:.2f} vCPUs and {pr.fleet_TB_per_month_2h_day:.2f}\,TB. CAM-fed twins carrying real CAM sizes (297--421\,B instead of 28\,B) would be about ten times costlier in bytes than A+B+C. These are linear extrapolations of single-process measurements; absolute vCPU numbers depend on the implementation, but the ratios between systems follow directly from the measured message rates.
+Scaling these measured costs linearly to a fleet of 10{{,}}000 vehicles (two driving hours per day, 30 days): at 50\,Hz the fleet produces 500{{,}}000 messages/s, which needs {f50.ingest_vcpu:.1f} vCPUs for ingestion alone at the measured per-message cost and {f50.fleet_TB_per_month_2h_day:.2f}\,TB of uplink traffic per month at two driving hours per day. A+B+C needs {pr.ingest_vcpu:.2f} vCPUs and {pr.fleet_TB_per_month_2h_day:.2f}\,TB. CAM-fed twins carrying real CAM sizes (297--421\,B instead of 28\,B) would be about ten times costlier in bytes than A+B+C. These are linear extrapolations of single-process measurements; absolute vCPU numbers depend on the implementation, but the ratios between systems follow directly from the measured message rates.
 
 \begin{{table}}[!t]
 \centering
@@ -331,7 +331,7 @@ System & msg/s & Fleet & Ingest & MB/veh. & TB/ \\
 \bottomrule
 \end{{tabular}}
 \end{{table}}"""
-    return txt
+    return txt.split("\\begin{table}")[0].rstrip()   # fleet numbers stay in the text; table dropped (6-table limit)
 
 
 def runtime():
@@ -619,7 +619,7 @@ def strategies_table():
                  f"{x.offline_rmse:.4f} & {real}")
         if kind == "best":
             nm_cells = "\\textbf{" + nm + " (best)} & " + " & ".join("\\textbf{" + c.strip() + "}" for c in cells.split("&"))
-            rows.append("\\rowcolor{cB!12}" + nm_cells + " \\\\")
+            rows.append(nm_cells + " \\\\")
         else:
             rows.append(f"{nm} & {cells} \\\\")
         if s == "ETSI CAM (DR twin)":

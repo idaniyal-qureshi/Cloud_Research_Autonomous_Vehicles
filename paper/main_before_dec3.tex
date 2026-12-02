@@ -1,0 +1,408 @@
+\documentclass[journal]{IEEEtran}
+% ---------------------------------------------------------------------------------------------
+% Revised version (response to review R1). Every number in this paper was produced by the code in the
+% GitHub repository cited in the abstract and re-run end-to-end on the first author's laptop
+% (Intel Core i3-1215U, Windows 11, Python 3.13.1). Tables and most in-text numbers are filled in
+% automatically from the result files by paper/build_paper.py.
+% Instructor convention: real (measured) values are printed in black; any value that is NOT a real
+% measurement would be printed as \notreal{value} (red, in brackets). This paper contains none.
+% ---------------------------------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.symbols,decorations.markings}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\usepackage{url}
+
+\newcommand{\notreal}[1]{\textcolor{red}{[#1]}}
+\definecolor{cA}{HTML}{2A78D6}
+\definecolor{cB}{HTML}{EB6834}
+\definecolor{cC}{HTML}{1BAF7A}
+\definecolor{cD}{HTML}{EDA100}
+\definecolor{cE}{HTML}{6250D6}
+
+\begin{document}
+
+\title{Event-Triggered Adaptive Telemetry for Cellular Bandwidth Optimization in Edge--Cloud Autonomous-Driving Digital Twins with Bounded Trajectory-Reconstruction Error}
+
+\author{Daniyal~Qureshi, Basharat~Hussain, Muhammad~Islam$^{*}$%
+\thanks{Daniyal Qureshi is pursuing his BS degree in Computer Science, National University of Computer and Emerging Sciences (NUCES), Islamabad 44000, Pakistan (email: i230645@isb.nu.edu.pk).}%
+\thanks{Basharat Hussain is working with Department of Computer Science, National University of Computer and Emerging Sciences (NUCES), Islamabad 44000, Pakistan (email: basharat.hussain@isb.nu.edu.pk).}%
+\thanks{Muhammad Islam is working with College of Science \& Engineering, James Cook University, Cairns, QLD, Australia.}%
+\thanks{$^{*}$Correspondence: muhammad.islam1@jcu.edu.au}}
+
+\markboth{Cloud Computing Research Article, Fall 2026}{Qureshi \MakeLowercase{\textit{et al.}}: Event-Triggered Adaptive Telemetry for Autonomous-Driving Digital Twins}
+
+\maketitle
+
+\begin{abstract}
+Cloud digital twins of autonomous vehicles are usually fed by fixed-rate telemetry, often at 50\,Hz, which spends cellular bandwidth and cloud ingestion capacity on motion the cloud could have predicted. We study ETAT-DT, an event-triggered telemetry protocol in which the vehicle runs the same constant-turn-rate-and-acceleration predictor as the cloud twin and transmits only when that prediction drifts by more than $\varepsilon=0.1$\,m (A), with cloud-side cubic Hermite reconstruction of the intermediate states (C), a delay-aware look-ahead (L) and acknowledgement-based loss recovery (R); a motion-derivative pre-trigger (B) is evaluated as an option. We distinguish two fidelity targets: the \emph{reconstructed} trajectory kept in the twin's history and the \emph{live} twin state. On 30 synthetic trajectories and 188 real one-minute comma2k19 segments, against a 50\,Hz stream, fixed-rate downsampling, send-on-delta and the ETSI Cooperative Awareness Message (CAM) rules, ETAT-DT (A+C+L+R) sends @@v_rate@@ messages/s under an LTE-like uplink with 1\% loss: @@v_red50@@\% fewer than 50\,Hz and @@v_redetsi@@\% fewer than the CAM rules, and @@v_wirered@@\% fewer on-wire bytes than 50\,Hz including downlink acknowledgements. On the synthetic trajectories with 1\% loss every reconstructed point stays within 0.1\,m (worst point @@v_glob_rec@@\,m), also against noise-free ground truth; on the @@rs_n@@ new real segments under a burst-loss, correlated-delay and handover channel the rate is @@rs_rate@@ messages/s and @@rs_pooled_in@@\% of reconstructed points are within 0.1\,m (worst point @@rs_glob_rec@@\,m, in @@rs_nviol@@ segments). The live twin is bounded by $\varepsilon$ only on an ideal link: with realistic delay and loss its 95th-percentile error is @@rs_p95@@\,m, the mean per-segment maximum @@rs_max@@\,m, and the single worst error @@rs_glob_live@@\,m. All code, raw results and scripts that regenerate every number are available at \url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Digital twin, edge--cloud computing, event-triggered communication, dead reckoning, connected and autonomous vehicles, cellular V2X, telemetry, trajectory reconstruction.
+\end{IEEEkeywords}
+
+% =============================================================================================
+\section{Introduction}
+\IEEEPARstart{A}{} digital twin is a virtual counterpart of a physical system that is kept synchronized with it by a data stream and used for monitoring, analysis and decision making~\cite{tao2019,jones2020,rasheed2020,fuller2020}. In vehicular systems the twin usually lives in the cloud or at the network edge, where it can be combined with the twins of other vehicles and infrastructure for fleet orchestration, safety monitoring and traffic management~\cite{alam2017c2ps,wang2022mdt,minerva2020,wu2021dtn}. Edge and cloud computing make this placement practical by moving storage and computation close to the vehicles while keeping a global view~\cite{shi2016edge,satya2017,mao2017mec,liu2019edgead,zhang2020iov}.
+
+The weak point is the uplink. The twin is only as fresh as the state it receives, so the simplest design streams the full vehicle state at a high fixed rate. At 50\,Hz even a compact 28-byte state record costs 1.4\,kB/s of payload and 3.8\,kB/s on the wire per vehicle, and every message must be received, decoded and applied by the cloud. This cost grows linearly with the fleet, on cellular links shared with every other service~\cite{chen2017v2x,garcia2021nr,lu2014connected}. Much of that traffic is redundant: over 20\,ms a vehicle's position is almost exactly what a kinematic model predicts~\cite{lefevre2014,huang2022traj}.
+
+Vehicular networks already use event-triggered state messages. The ETSI Cooperative Awareness Message (CAM) is generated when the vehicle has moved more than 4\,m, changed speed by more than 0.5\,m/s or heading by more than $4^\circ$ since the last CAM, or when 1\,s has passed~\cite{molina2020cam}.\footnote{ETSI EN 302 637-2, \emph{Intelligent Transport Systems; Vehicular Communications; Basic Set of Applications; Part 2: Specification of Cooperative Awareness Basic Service}, V1.4.1, 2019.} These rules react to how far the vehicle has moved, not to how wrong a receiver's prediction has become, so they say nothing about the fidelity of a twin built from them. Fig.~\ref{fig:concept} illustrates the idea of this paper.
+
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\small, >=Stealth,
+  car/.pic={\draw[fill=black!12, rounded corners=2pt] (-0.55,0) rectangle (0.55,0.34);
+            \draw[fill=black!12, rounded corners=2pt] (-0.30,0.34) rectangle (0.25,0.58);
+            \fill[black!75] (-0.32,0) circle (0.10) (0.32,0) circle (0.10);},
+  twin/.style={cloud, cloud puffs=11, aspect=2.1, draw=cA, line width=0.8pt, fill=cA!12, align=center, inner sep=1pt},
+  road/.style={line width=5pt, black!12, line cap=round},
+  pathl/.style={line width=0.9pt, black!60},
+  note/.style={font=\footnotesize, align=center}]
+% ---------------- (A) fixed-rate telemetry ----------------
+\node[anchor=west, font=\small\bfseries] at (-0.9,7.25) {(A) Fixed-rate telemetry: every 20\,ms};
+\pic at (0,6.05) {car};
+\node[note] at (0,5.65) {Vehicle};
+\node[twin] (cA1) at (7.3,6.25) {Cloud\\ digital twin};
+\draw[->, line width=2.2pt, cA!80] (0.75,6.3) -- node[above, note, text=black] {50 messages/s, even on a straight road} (6.05,6.3);
+\draw[road] (0,4.8) -- (3.6,4.8) .. controls (4.6,4.8) and (5.1,5.65) .. (6.2,5.7);
+\draw[pathl, postaction={decorate}, decoration={markings, mark=between positions 0 and 1 step 0.032 with {\fill[cA] (0,0) circle (1.6pt);}}]
+  (0,4.8) -- (3.6,4.8) .. controls (4.6,4.8) and (5.1,5.65) .. (6.2,5.7);
+\node[note, text=black!70] at (2.0,4.35) {most messages repeat what the cloud could predict};
+% ---------------- (B) ETAT-DT ----------------
+\node[anchor=west, font=\small\bfseries] at (-0.9,3.55) {(B) ETAT-DT: send only when the cloud's guess would be wrong};
+\pic at (0,2.45) {car};
+\node[draw=cE, rounded corners=2pt, note, fill=white] (pv) at (0,1.75) {same predictor};
+\node[twin] (cB1) at (7.3,2.7) {Cloud twin};
+\node[draw=cE, rounded corners=2pt, note, fill=white] (pc) at (7.3,1.75) {same predictor};
+\draw[dashed, cE, line width=0.9pt] (pv.east) -- node[below, note, text=cE] {identical model on both sides} (pc.west);
+\draw[->, line width=1.2pt, cB] (0.75,2.8) -- node[above, note, text=black] {about 1 message/s, only when needed} (6.05,2.8);
+\draw[->, dashed, cB] (6.05,2.5) -- node[below, note, text=cB] {ACK} (0.75,2.5);
+\draw[road] (0,0) -- (3.6,0) .. controls (4.6,0) and (5.1,0.85) .. (6.2,0.9);
+\draw[pathl, postaction={decorate}, decoration={markings,
+   mark=at position 0 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.19 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.38 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.62 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.71 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.80 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 0.90 with {\fill[cB] (0,0) circle (2.4pt);},
+   mark=at position 1 with {\fill[cB] (0,0) circle (2.4pt);}}]
+  (0,0) -- (3.6,0) .. controls (4.6,0) and (5.1,0.85) .. (6.2,0.9);
+% the cloud's straight-ahead prediction drifts away from the real (curving) path
+\draw[cE, dashed, line width=0.8pt, ->] (3.6,0) -- (5.7,0);
+\node[note, text=cE, anchor=north west] at (4.3,-0.12) {cloud's prediction};
+\draw[<->, cB, line width=0.8pt] (4.55,0.04) -- (4.55,0.30);
+\node[note, text=cB, anchor=east, align=right] (dl) at (3.95,0.85) {prediction drifts\\ by $>$10\,cm $\Rightarrow$ send};
+\draw[cB, line width=0.5pt] (dl.east) -- (4.5,0.24);
+\node[note, text=black!70, align=center] at (1.5,-0.55) {straight road: the guess stays right,\\ so only a 1\,s heartbeat is sent};
+\node[note, text=black!70, align=left, anchor=west] at (6.45,0.95) {cloud fills\\ the gaps\\ (Hermite)};
+\end{tikzpicture}}
+\caption{How ETAT-DT works (schematic). (A)~A fixed-rate stream sends the full vehicle state 50 times per second, although on a straight road the cloud could predict almost all of it. (B)~In ETAT-DT the vehicle runs the same kinematic predictor as the cloud twin, so it knows what the cloud currently believes. It transmits (orange dots) only when that belief would be more than 10\,cm wrong---here, where the road starts to curve---or once per second as a heartbeat; the cloud acknowledges each message and fills the gaps by smooth reconstruction. Measured rates are in Section~\ref{sec:results}.}
+\label{fig:concept}
+\end{figure}
+
+This paper asks the research question of the approved proposal: \emph{how can an event-triggered adaptive telemetry protocol minimize cellular bandwidth consumption while preserving state-tracking fidelity in an edge--cloud digital twin for autonomous driving?} Its objectives were (O1)~to evaluate motion-derivative trigger thresholds against a 50\,Hz baseline; (O2)~to quantify the payload reduction in low-complexity driving while keeping spatial tracking error below 0.1\,m; and (O3)~to assess how accurately a cloud kinematic model reconstructs the intermediate points between sparse updates. Throughout, we separate two fidelity targets: the \emph{reconstructed} trajectory, which the cloud computes from all received messages for its history log, and the \emph{live} twin, which must estimate the present from messages that have already arrived.
+
+Contributions. The building blocks---event-based estimation, dead reckoning and send-on-delta---are established; our contribution is their integration and evaluation for cellular vehicle twins:
+\begin{enumerate}
+\item a protocol in which the vehicle shares the cloud's kinematic predictor, giving a hard per-sample bound on an ideal link, extended with a delay-aware look-ahead and acknowledgement-based recovery for real links, and cloud Hermite reconstruction (Section~\ref{sec:method});
+\item an open, seeded edge$\rightarrow$network$\rightarrow$cloud evaluation with a common wire format, seven baselines, burst-loss and handover channels, per-trajectory confidence intervals and paired tests, 188 real driving segments, and a reproduction of the CAM models of~\cite{molina2020cam} (Sections~\ref{sec:setup}--\ref{sec:results});
+\item a clear statement of where the 0.1\,m bound holds (reconstruction; live twin on an ideal link) and where it does not (live twin under delay and loss).
+\end{enumerate}
+
+% =============================================================================================
+\section{Background and Related Work}\label{sec:related}
+
+\subsection{Digital twins and their synchronization}
+Surveys of digital twins agree on three elements: a physical entity, its virtual model, and the data connection that keeps them synchronized~\cite{tao2019,jones2020,fuller2020}; Rasheed \emph{et al.}~\cite{rasheed2020} stress that a twin's value depends on that synchronization and on the models that fill the gaps between observations. Alam and El Saddik~\cite{alam2017c2ps} proposed C2PS, a reference architecture in which each physical thing has a cloud twin, with a vehicular variant; Minerva \emph{et al.}~\cite{minerva2020} and Wu \emph{et al.}~\cite{wu2021dtn} survey twin architectures in the IoT and in networks; Wang \emph{et al.}~\cite{wang2022mdt} define a mobility digital twin with an edge--cloud split. Synchronization itself has become a research topic: Loubany \emph{et al.}~\cite{loubany2025aodt} review metrics that move from the age of information~\cite{yates2021aoi} to an age of the digital twin, Li \emph{et al.}~\cite{li2025dtsync} minimize twin synchronization delay in mobile edge networks with semantic communication and learned resource allocation, and Zhang \emph{et al.}~\cite{zhang2022adt} use an adaptive twin of a vehicular edge network to drive multi-agent offloading. These works optimize \emph{when and how fast} twin data can be delivered or what the twin is used for; none of them bounds the \emph{spatial} error of a vehicle twin per transmitted message, which is our focus.
+
+Edge computing places computation close to data sources~\cite{shi2016edge,satya2017,mao2017mec}; for vehicles it supports offloading, perception sharing and cooperative driving~\cite{liu2019edgead,zhang2020iov,yaqoob2020,whaiduzzaman2014}. ETAT-DT uses the edge in a lightweight role: the onboard computer runs a copy of the cloud's predictor to decide what not to send.
+
+\subsection{Message generation rules in vehicular networks}
+Vehicular networking has been surveyed extensively~\cite{hartenstein2008,karagiannis2011,lu2014connected}; ITS-G5/IEEE 802.11p~\cite{gozalvez2012}, LTE-V2X~\cite{chen2017v2x,molina2017ltev} and 5G NR V2X~\cite{garcia2021nr} all carry periodic or event-triggered awareness messages. Molina-Masegosa \emph{et al.}~\cite{molina2020cam} modelled real CAM traces from two manufacturers, and Bauder \emph{et al.}~\cite{bauder2023cam} measured the CAM generation frequencies and trigger causes of the first commercially deployed vehicles in real traffic. Generation rules are also an active design question for other messages: Thandavarayan \emph{et al.}~\cite{thandavarayan2020cpm} show that the ETSI collective-perception rules produce many small messages and propose rules that cut the message rate, and Lara \emph{et al.}~\cite{lara2021vru} study motion-based generation rules for vulnerable road users. These rules target broadcast awareness and channel load, not the accuracy of a remote twin.
+
+\subsection{Event-triggered sampling and estimation}
+Send-on-delta~\cite{miskowicz2006} transmits when a value deviates by $\Delta$ from the last sent value. Event-triggered control~\cite{tabuada2007} and event-based estimation~\cite{wu2013event,trimpe2014,shi2014event,shi2015setvalued} extend the idea to remote estimators: Wu \emph{et al.}~\cite{wu2013event} derive a rate--quality trade-off, Trimpe and D'Andrea~\cite{trimpe2014} trigger on the estimator variance, and Shi \emph{et al.}~\cite{shi2014event,shi2015setvalued} use the absence of a transmission as set-valued information. For vehicles, Dolk \emph{et al.}~\cite{dolk2017platoon} apply event-triggered communication to string-stable platooning. The common insight, which we apply to cloud twins, is that the sender should model what the receiver already knows. Dead reckoning with curvilinear motion models such as constant turn rate and acceleration (CTRA) is the natural shared model for short horizons~\cite{lefevre2014,huang2022traj,gonzalez2016,paden2016,schwarting2018,yurtsever2020}; onboard localization reaches centimetre level~\cite{kuutti2018}.
+
+\begin{table*}[!t]
+\centering
+\caption{What related work provides and what it is missing for bandwidth-efficient, accuracy-bounded telemetry to a cloud vehicle twin.}
+\label{tab:related}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{6.5cm}@{}}
+\toprule
+Work & Area & What it provides & What is missing for our problem \\
+\midrule
+Alam \& El Saddik~\cite{alam2017c2ps} & Digital-twin architecture & Reference model for cloud-based cyber-physical twins, with a vehicular prototype & No uplink-rate policy and no per-message position-error bound \\
+Wang \emph{et al.}~\cite{wang2022mdt} & Mobility digital twin & Concept, architecture and case study of a mobility twin with an edge--cloud split & Assumes the state stream is given; no telemetry trigger or accuracy bound \\
+Li \emph{et al.}~\cite{li2025dtsync} & Twin synchronization & Delay-aware twin synchronization in mobile edge networks with semantic communication and learned resource allocation & Optimizes synchronization delay, not the spatial error of a vehicle twin; no trajectory reconstruction \\
+Zhang \emph{et al.}~\cite{zhang2022adt} & Vehicular edge computing & Adaptive digital twin used to drive multi-agent offloading decisions & Uses the twin for offloading; does not address telemetry rate or twin fidelity \\
+Loubany \emph{et al.}~\cite{loubany2025aodt} & Synchronization metrics & Review of metrics from age of information to age of digital twin & A metrics review; no protocol or evaluation on vehicle data \\
+\midrule
+Molina-Masegosa \emph{et al.}~\cite{molina2020cam} (base paper) & CAM traffic modelling & Empirical Markov models of real CAM intervals and sizes from two manufacturers, with open code & Models traffic only; says nothing about how accurately a receiver knows the vehicle's position \\
+Bauder \emph{et al.}~\cite{bauder2023cam} & CAM measurement & CAM generation frequencies and trigger causes of commercially deployed vehicles in real traffic & Measurement study; no receiver-side accuracy or twin \\
+Thandavarayan \emph{et al.}~\cite{thandavarayan2020cpm} & Message generation rules & Generation rules for collective-perception messages that reduce the message rate & V2V perception sharing; no position-error bound for a remote twin \\
+\midrule
+Miskowicz~\cite{miskowicz2006} & Event-based sampling & Send-on-delta: report when a value changes by a threshold & Triggers on the sender's own change, not on the receiver's prediction error (saves only 5.9\% here) \\
+Wu \emph{et al.}~\cite{wu2013event}, Trimpe \& D'Andrea~\cite{trimpe2014}, Shi \emph{et al.}~\cite{shi2014event,shi2015setvalued} & Event-based estimation & Sensor-side triggers for remote estimators, rate--quality trade-offs, variance-based and set-valued formulations & Linear-Gaussian settings; no vehicle kinematics, cellular delay and loss, or cloud reconstruction \\
+Dolk \emph{et al.}~\cite{dolk2017platoon} & Vehicle control & Event-triggered communication with string stability for platooning & A control-loop guarantee over V2V, not a position bound for a cloud twin \\
+\midrule
+\textbf{This work} & Vehicle twin telemetry & Shared-predictor trigger with an $\varepsilon$ bound, delay-aware look-ahead, ACK recovery and Hermite reconstruction; evaluated against 50\,Hz and ETSI CAM on synthetic and 188 real segments; open code & Live-twin bound not guaranteed under delay and loss; network simulated; real data mostly highway \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Research gap}
+Table~\ref{tab:related} summarizes the related work. Twin-synchronization studies~\cite{li2025dtsync,loubany2025aodt,zhang2022adt} optimize freshness, delay or offloading but not a per-message position-error bound; message-generation rules~\cite{molina2020cam,bauder2023cam,thandavarayan2020cpm,lara2021vru} trigger on motion or channel load; event-based estimation~\cite{wu2013event,trimpe2014,shi2014event,shi2015setvalued} and event-triggered platooning~\cite{dolk2017platoon} give the principle for linear or control-loop settings. Within the literature reviewed here (the references of this paper, selected by Crossref and web searches on digital-twin synchronization, vehicular message generation and event-triggered estimation), we found no openly reproducible study that combines a vehicle-side shared kinematic predictor with an explicit position-error bound, cloud reconstruction of intermediate states, loss recovery, and a measured comparison against 50\,Hz streaming and the ETSI CAM rules on real driving data. We do not claim this search is exhaustive.
+
+% =============================================================================================
+\section{Methodology}\label{sec:method}
+
+\begin{figure*}[!t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small, >=Stealth,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=10mm, inner sep=4pt, fill=white},
+  new/.style={box, draw=cB, line width=1pt, fill=cB!10},
+  twin/.style={box, draw=cA, line width=0.8pt, fill=white},
+  grp/.style={draw=black!45, dashed, rounded corners=5pt, inner sep=7pt}]
+% edge (vehicle) row
+\node[box] (sens) {Onboard state estimate\\ $s_k=(x,y,\psi,v,a,\omega,\delta)$\\ at 50\,Hz};
+\node[new, right=9mm of sens] (trig) {\textbf{Edge trigger}\\ A: $\|p_k-\hat p_k\|>\varepsilon$\\ L: $\|f(s_k,\ell)-\hat p(t_k{+}\ell)\|>\varepsilon$\\ R: no ACK after $T_{\mathrm{ack}}$;\ heartbeat $T_{\max}$\\ (B: optional)};
+\node[box, right=9mm of trig] (enc) {Quantize\\ 28-byte record};
+\node[box, below=7mm of trig] (pred) {Shared CTRA predictor\\ $\hat p(t)=f(m_j,\,t-t_j)$};
+% network
+\node[box, right=12mm of enc, fill=black!4] (net) {Cellular uplink\\ delay, loss,\\ handover};
+% cloud digital twin row (stacked under the edge row so the figure scales up)
+\node[twin, below=55mm of net] (ing) {Cloud ingest\\ (decode, update)};
+\node[twin, left=12mm of ing, yshift=8mm] (live) {Live twin:\\ CTRA to ``now''};
+\node[new, left=12mm of ing, yshift=-8mm] (log) {Trajectory log (C):\\ Hermite reconstruction};
+\node[twin, below=12mm of ing] (cpred) {Same CTRA\\ predictor};
+\draw[->, thick] (sens) -- (trig);
+\draw[->, thick] (trig) -- (enc);
+\draw[->, thick] (enc) -- (net);
+\draw[->, thick] (net) -- node[right, font=\footnotesize, align=left, pos=0.62] {state\\ messages} (ing);
+\draw[->, thick] (ing.west) -- ++(-5mm,0) |- (live.east);
+\draw[->, thick] (ing.west) -- ++(-5mm,0) |- (log.east);
+\draw[->] (pred) -- (trig);
+\draw[->] (enc.south) |- (pred.east);
+\draw[->] (cpred) -- (ing);
+\draw[->, cB, dashed, thick] ([xshift=-6mm]ing.north) -- ++(0,21mm) -| node[pos=0.25, above, text=cB, font=\footnotesize] {ACK (downlink, 56\,B)} ([xshift=12mm]trig.south);
+\draw[dashed, cE, line width=1pt] (pred.south) |- (cpred.west);
+\begin{scope}[on background layer]
+\node[grp, fill=cB!3, fit=(sens)(trig)(pred)(enc), label={[font=\small\bfseries]above:Edge (vehicle)}] {};
+\node[grp, draw=cA, fill=cA!12, fit=(cpred)(ing)(live)(log), label={[font=\small\bfseries, text=cA]below:Cloud digital twin}] {};
+\end{scope}
+\end{tikzpicture}}
+\caption{ETAT-DT architecture. The vehicle (top) and the cloud digital twin (bottom, blue) run the same predictor on the same quantized message, so the vehicle knows what the cloud believes and sends only when that belief is about to be wrong; ACKs (dashed orange) tell it when an update was lost. Dashed purple: the identical predictor and quantized inputs on both sides. Orange boxes: components added relative to a CAM-style pipeline.}
+\label{fig:arch}
+\end{figure*}
+
+\begin{table}[!t]
+\centering
+\caption{Protocol components and how they are combined. Names such as A+C+L+R in the results list the components in use.}
+\label{tab:components}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}c>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.0cm}c@{}}
+\toprule
+& Component & What it does & In ETAT-DT \\
+\midrule
+A & Shared-model dead-reckoning trigger (Sec.~\ref{sec:compA}) & Send when the cloud's CTRA prediction drifts by more than $\varepsilon=0.1$\,m, or after a 1\,s heartbeat & Yes \\
+C & Cloud Hermite reconstruction (Sec.~\ref{sec:compC}) & Rebuild every 50\,Hz state between two received messages & Yes \\
+L & Delay-aware look-ahead (Sec.~\ref{sec:compL}) & Also send if the prediction would drift by more than $\varepsilon$ 80\,ms ahead & Yes \\
+R & ACK-based loss recovery (Sec.~\ref{sec:compR}) & Re-send if no ACK arrives within 250\,ms & Yes \\
+B & Change trigger (Sec.~\ref{sec:compB}) & Send when steering or acceleration has changed since the last message & Optional \\
+B$_r$ & Rate trigger (Sec.~\ref{sec:compB}) & Send when steering rate or jerk exceeds a threshold & Optional \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Problem definition}
+Table~
+ef{tab:components} lists the protocol components used throughout the paper; the recommended configuration ETAT-DT is A+C+L+R.
+
+The vehicle's onboard state estimate $s_k=(x_k,y_k,\psi_k,v_k,a_k,\omega_k,\delta_k)$---position $p_k=(x_k,y_k)$, heading, speed, longitudinal acceleration, yaw rate and steering-wheel angle---is available at $t_k=k\Delta t$, $\Delta t=20$\,ms. The edge chooses the samples $\mathcal{T}$ it transmits; the cloud forms an estimate $\hat p(t)$ from the messages it has received. The goal is
+\begin{equation}
+\min_{\mathcal{T}} |\mathcal{T}| \quad \text{s.t.}\quad \|p_k-\hat p(t_k)\|\le\varepsilon\ \ \forall k,
+\label{eq:problem}
+\end{equation}
+with $\varepsilon=0.1$\,m. We evaluate it for the \emph{live} twin, which at $t_k$ may only use messages that have arrived, and for the \emph{reconstructed} trajectory computed afterwards from all received messages.
+
+\subsection{Shared-model dead-reckoning trigger (A)}\label{sec:compA}
+Let $m_j$ be the last transmitted, quantized state, generated at $t_j$. Both sides predict with a CTRA model with the speed clamped at zero:
+\begin{equation}
+\hat p(t_j+\tau)=p_j+\int_0^{\tau} v(s)\begin{bmatrix}\cos\psi(s)\\ \sin\psi(s)\end{bmatrix}ds,
+\label{eq:ctra}
+\end{equation}
+$v(s)=\max(v_j+a_js,0)$, $\psi(s)=\psi_j+\omega_js$, evaluated with 8-point Gauss--Legendre quadrature (no $1/\omega$ singularity). At each sample the edge computes $e_k=\|p_k-\hat p(t_k)\|$ and transmits at the first $k$ with $e_k>\varepsilon$, or when $t_k-t_j\ge T_{\max}=1$\,s (heartbeat).
+
+\emph{Bound on an ideal link.} Because the edge evaluates~\eqref{eq:ctra} on exactly the quantized message the cloud receives, with no delay and no loss the cloud's estimate equals the edge's prediction at every sample: a non-transmitted sample has $e_k\le\varepsilon$ by construction and a transmitted one only the quantization error ($\le0.005\sqrt2$\,m). Delay and loss break this argument, which L and R address.
+
+\subsection{Delay-aware look-ahead (L)}\label{sec:compL}
+A new message reaches the cloud only after the uplink delay, so during that interval the cloud still extrapolates the old one. L therefore also transmits when the edge's own CTRA extrapolation of its current state $s_k$ and the cloud's prediction disagree by more than $\varepsilon$ at $t_k+\ell$: $\|f(s_k,\ell)-\hat p(t_k+\ell)\|>\varepsilon$. We use $\ell=80$\,ms, about the 95th percentile of the assumed one-way delay.
+
+\subsection{Acknowledgement-based loss recovery (R)}\label{sec:compR}
+The cloud acknowledges every received message with an 8-byte downlink record (vehicle id, sequence number, flags; 56\,B on the wire with the same overhead as the uplink). If the edge has no ACK for its latest message after $T_{\mathrm{ack}}=250$\,ms---above the roughly 0.23\,s 99th-percentile round trip of the assumed delay---it re-sends its current state. ACKs are subject to the same delay and loss models; a lost ACK causes a spurious, counted retransmission. ACK bytes are included in all on-wire totals.
+
+\subsection{Optional motion-derivative pre-trigger (B, \texorpdfstring{B$_r$}{Br})}\label{sec:compB}
+The proposal's initial idea was to transmit on motion derivatives. In the submitted version, B fired on the \emph{change} of steering-wheel angle or acceleration since the last transmission, $|\delta_k-\delta_j|>\Delta\theta$ or $|a_k-a_j|>0.5$\,m/s$^2$ ($\Delta\theta=2^\circ$)---a change trigger, not a derivative trigger. We now also evaluate a true \emph{rate} trigger B$_r$: $|\dot\delta_k|>\dot\theta$ or $|\dot a_k|>2$\,m/s$^3$, with both derivatives taken as 100\,ms finite differences. Either form may fire at most once per 100\,ms. Section~\ref{sec:rate} shows that neither form is needed for the bound, so B is optional.
+
+\subsection{Cloud twin service and reconstruction (C)}\label{sec:compC}
+The \emph{live twin} applies~\eqref{eq:ctra} from the newest received message (by generation time) to the current time, compensating network delay. The \emph{trajectory log} reconstructs every intermediate 50\,Hz state between consecutive received messages $i$ and $i+1$ ($h=t_{i+1}-t_i$, $u=(t-t_i)/h$) by cubic Hermite interpolation of both end positions and velocity vectors $\mathbf{v}=v(\cos\psi,\sin\psi)$:
+\begin{equation}
+\hat p(u)=h_{00}p_i+h_{10}h\mathbf{v}_i+h_{01}p_{i+1}+h_{11}h\mathbf{v}_{i+1},
+\label{eq:hermite}
+\end{equation}
+with the standard basis $h_{00}=2u^3-3u^2+1$, $h_{10}=u^3-2u^2+u$, $h_{01}=-2u^3+3u^2$, $h_{11}=u^3-u^2$; the last open segment uses forward CTRA.
+
+\subsection{Wire format and bandwidth accounting}
+All protocols use one 28-byte record: vehicle id (4\,B), time in ms (4\,B), sequence (2\,B), $x$, $y$ at 1\,cm (4\,B each), heading at $10^{-4}$\,rad, speed at 1\,cm/s, acceleration at 1\,cm/s$^2$, yaw rate at $10^{-4}$\,rad/s and steering at $0.1^\circ$ (2\,B each). We report three separate quantities: \emph{message rate}; \emph{payload} bytes (28\,B per message, so payload reduction equals message-rate reduction for every protocol); and \emph{on-wire} bytes, which add an assumed 48\,B per datagram (IPv4 20\,B, UDP 8\,B, about 20\,B for DTLS~1.3) plus downlink ACKs. On-wire bytes are an IP-level estimate; they do not include radio-layer headers, scheduling or retransmissions, so they are not a measure of cellular radio-resource cost. Real CAMs are larger (Section~\ref{sec:repro}); we use their sizes only in the fleet estimate and label them separately.
+
+% =============================================================================================
+\section{Experimental Setup}\label{sec:setup}
+
+\subsection{Data}
+\textbf{Real segments.} We use the public comma2k19 dataset (MIT licence), recorded on a California commute.\footnote{\url{https://github.com/commaai/comma2k19}; segments fetched from \url{https://huggingface.co/datasets/commaai/comma2k19} (\texttt{Chunk\_1}) with HTTP range requests by \texttt{src/fetch\_comma\_segments.py}.} The original segment (\texttt{Example\_1}, 59.96\,s, 1.01\,km, mean 16.9\,m/s) is evaluated over ten network seeds as in the submitted version. For the revision we fetched the pose and CAN-steering arrays of all 188 segments of \texttt{Chunk\_1}; @@rs_n@@ were usable (one skipped for a pose gap), from 21 drives, 186.8\,min and 255.6\,km in total. We classify them by mean speed: @@rs_hw@@ highway ($\ge$22\,m/s), @@rs_mid@@ mid-speed (10--22\,m/s) and @@rs_low@@ low-speed ($<$10\,m/s, including stop-and-go and surface streets). Fused GNSS/IMU pose (20\,Hz) is converted to a local ENU frame and resampled to 50\,Hz; heading comes from the velocity vector, acceleration and yaw rate are differentiated and smoothed over 0.3\,s, and the CAN steering angle is interpolated.
+
+\textbf{Synthetic suite.} Three families of ten trajectories each are generated with a kinematic bicycle model (wheelbase 2.7\,m, steering ratio 15) integrated at 1\,kHz and sampled at 50\,Hz: \emph{highway cruise} (120\,s, 27--33\,m/s start, curves of 1.5--4\,km radius), \emph{highway lane changes} (120\,s, 3.5\,m changes over 4--6\,s, half with overtaking acceleration) and \emph{urban} (180\,s, stop-and-go, $90^\circ$ turns of 8--15\,m radius, 6.5\% of time stopped). A 1\,cm, 0.3\,s-correlated localization noise is added to the positions; the noise-free positions are kept as \emph{ground truth}. Table~\ref{tab:data} summarises the data; the high-frequency variability of the synthetic highway traces is of the same order as the real segment's.
+
+\begin{table}[!t]
+\centering
+\caption{Synthetic and original real trajectories. HF std: standard deviation after removing a 2\,s moving average.}
+\label{tab:data}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Scenario & Traj. & Samples & km & HF $\omega$ & HF $a$ & HF $\delta$ \\
+ & & & & [rad/s] & [m/s$^2$] & [deg] \\
+\midrule
+Highway cruise & 10 & 60{,}000 & 37.79 & 0.003--0.004 & 0.11--0.13 & 0.24--0.27 \\
+Lane changes & 10 & 60{,}000 & 35.24 & 0.005--0.007 & 0.11--0.13 & 0.38--0.59 \\
+Urban & 10 & 90{,}000 & 11.96 & 0.026--0.058 & 0.30--0.36 & 8.1--19.8 \\
+Real (orig.) & 1 & 2{,}998 & 1.01 & 0.0048 & 0.156 & 0.42 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Network models}
+All network models are stated assumptions used for sensitivity analysis, not measurements of a cellular link. \emph{i.i.d.}: one-way delay $15\,\text{ms}+\mathrm{LogNormal}(\ln 25\,\text{ms},0.6)$ (median 40\,ms, 99th percentile about 116\,ms) and independent loss of 1, 5 or 10\%. \emph{GE}: the same delay marginal, with 70\% of the log-delay variance following an Ornstein--Uhlenbeck process (2\,s time constant) to represent slowly varying congestion, and Gilbert--Elliott burst loss~\cite{gilbert1960,elliott1963}: a two-state Markov chain whose bad state (mean 0.3\,s) drops every packet, with 1\% or 5\% of time in the bad state. \emph{Realistic}: GE~1\% plus handovers as a Poisson process (mean interval 40\,s) whose interruptions, uniform in 50--500\,ms, delay but do not drop packets; handover interruption times have been measured and modelled stochastically in~\cite{han2015handover}. Downlink ACKs use independent draws of the same models. The submitted i.i.d.\ model is kept unchanged for the main comparison, so its numbers are directly comparable with the first version.
+
+\subsection{Baselines and metrics}
+Baselines: FIX50 (the proposal's 50\,Hz stream) with a zero-order-hold (ZOH) twin and with the same latency-compensated CTRA twin as ours (DR twin); FIX10/5/1; the ETSI CAM rules (4\,m, 0.5\,m/s, $4^\circ$, 1\,s, checked every 100\,ms) with ZOH and DR twins; and send-on-delta at 0.1\,m~\cite{miskowicz2006}. Metrics: message rate, payload and on-wire bytes; live twin error at every 50\,Hz sample (RMSE, 95th percentile, maximum); reconstructed-trajectory error (RMSE, maximum, share within 0.1\,m, RMSE on non-transmitted points for O3). Errors are measured against the vehicle's own state estimate and, for synthetic data, also against ground truth. In all tables, ``max'' is the mean over trajectories of each trajectory's maximum error; the single worst error over all runs is reported separately in the text. (The first version used the same convention without stating it.)
+
+\subsection{Statistics}
+The unit of analysis is a trajectory: runs of the original real segment over ten network seeds are averaged first, so the synthetic evaluation has 31 independent units and the real evaluation @@rs_n@@. Simulation runs are not treated as independent real-world observations. ``Overall'' values are unweighted means of per-scenario means; their 95\% confidence intervals come from a percentile bootstrap~\cite{efron1979} (10{,}000 resamples, trajectories resampled within each scenario). Systems are compared with paired Wilcoxon signed-rank tests~\cite{wilcoxon1945} on per-trajectory values, Holm-corrected within each family of comparisons.
+
+\subsection{Runs and environment}
+The revision comprises 6{,}640 synthetic runs (main 560, ablation 560, sweeps 1{,}160, i.i.d.\ network 1{,}920, channel profiles 1{,}680, look-ahead and rate-trigger sweeps 760) and 2{,}805 runs on the real segments, all re-run end to end on the first author's laptop (Intel Core i3-1215U, 7.7\,GB RAM, Windows~11, Python~3.13.1, NumPy~2.2.2, SciPy~1.15.1, pandas~2.2.3; CPU only). The code is seeded and deterministic: the main, ablation, sweep and network tables of this revision are identical to those of the first version and of a run on a different machine (largest difference below $10^{-12}$).
+
+% =============================================================================================
+\section{Reproducing the CAM Baseline}\label{sec:repro}
+To ground the ETSI baseline in real traffic, we ported the official MATLAB CAM generator of~\cite{molina2020cam} (\texttt{msepulcre/CAM-model}, commit \texttt{1570cdb}) to Python and regenerated its Table~II: $5\times10^6$ CAMs per configuration for two manufacturers, four scenarios and Markov orders $m\in\{1,5\}$, over five seeds, compared with the published trace PDFs (the raw traces are not public). Table~\ref{tab:repro} sets the base paper's reported results against ours. @@REPROTEXT@@
+
+@@REPROTABLE@@
+
+% =============================================================================================
+\section{Results}\label{sec:results}
+
+\subsection{Summary: base paper, our implementation and the best strategy}
+Our results fall into three groups. (i)~\emph{Base paper reproduction} (Section~\ref{sec:repro}, Table~\ref{tab:repro}): the CAM traffic models of~\cite{molina2020cam}, which report only message statistics and no twin accuracy. (ii)~\emph{Baselines we implemented}: fixed-rate streaming, send-on-delta and the ETSI CAM rules, the trigger family the base paper models. (iii)~\emph{Our strategies}: A+C, A+B+C, A+B$_r$+C, A+C+L, A+C+R and A+C+L+R. Table~\ref{tab:strategies} compares our strategies with the two main baselines under the realistic channel. The \textbf{best strategy is A+C+L+R}: it has the lowest live error of our strategies (p95 @@v_p95@@\,m on the i.i.d.\ channel, mean per-trajectory maximum @@real_max@@\,m under the realistic one) at about 1.1 messages/s, and it keeps every reconstructed synthetic point within 0.1\,m under the i.i.d.\ 1\% and realistic channels (worst points @@v_glob_rec@@ and @@vr_glob_rec@@\,m). A+C is slightly cheaper but has a much larger live worst case; A+B+C and A+B$_r$+C send more messages without a better bound. The following subsections give the details.
+
+@@STRATTABLE@@
+
+\subsection{Main comparison (i.i.d.\ network, 1\% loss)}
+Table~\ref{tab:main} gives the overall results on the 31 trajectories, under the unchanged network model of the first version. The core trigger A+C sends 1.05 msg/s and A+B+C @@abc_rate@@, against 50 for FIX50 and 3.93 for the CAM rules; all three keep every reconstructed point within 0.1\,m (worst points: A+C @@ac_glob_rec@@\,m, A+B+C @@abc_glob_rec@@\,m). Bootstrap intervals are narrow: A+B+C 1.27 msg/s [1.24, 1.31], A+C 1.05 [1.05, 1.05], ETSI 3.93 [3.90, 3.97]. A 50\,Hz stream shown with a ZOH twin is 1.15\,m RMSE behind the vehicle because a 40\,ms delay at highway speed is already more than 1\,m; send-on-delta at 0.1\,m saves only 5.9\% because the vehicle moves 0.6\,m per sample on highways.
+
+@@MAINTABLE@@
+
+@@SCENTABLE@@
+
+\emph{O2, highway cruising.} In the low-complexity scenario, A+B+C sends 1.04 msg/s, a \textbf{97.92\%} payload reduction against 50\,Hz and 79\% fewer messages than ETSI CAM (5.01 msg/s), with all reconstructed points within 0.1\,m (mean per-trajectory maximum 0.047\,m). O2 is therefore met for the reconstructed trajectory; the live twin meets it at the 95th percentile (0.080\,m) but not in the worst case. Table~\ref{tab:causes} explains the saving: on highways 99.8\% of CAMs are fired by the 4\,m rule, while 75\% of A+B+C's messages on highway cruise are heartbeats, i.e.\ the predictor never drifted by 0.1\,m.
+
+@@CAUSES@@
+
+\subsection{Real driving data}
+Table~\ref{tab:real} repeats the comparison on the @@rs_n@@ new real segments. The pattern of the synthetic study holds: A+C needs about one message per second in every speed class, against 3.7--5.0 for the CAM rules. Under the realistic channel, the recommended configuration A+C+L+R sends @@rs_rate@@ msg/s [@@rs_rate_ci@@], @@rs_redetsi@@\% fewer than the CAM rules (@@rs_etsi@@ msg/s). Its reconstruction is within 0.1\,m for @@rs_pooled_in@@\% of all points; @@rs_nviol@@ of the @@rs_n@@ segments contain points above the bound, the worst at @@rs_glob_rec@@\,m. Its live p95 is @@rs_p95@@\,m and its mean per-segment maximum @@rs_max@@\,m [@@rs_max_ci@@], but the single worst live error is @@rs_glob_live@@\,m (ETSI CAM: @@rs_etsi_glob_live@@\,m); the CAM rules, sending four times as often, also have a lower live p95. The real data contain no independent ground truth, so these errors are relative to the vehicle's fused pose.
+
+@@REALTABLE@@
+
+\subsection{Ground truth (synthetic data)}
+Because the synthetic positions carry a 1\,cm localization noise, we also measured errors against the noise-free trajectory. For A+B+C the reconstruction RMSE against ground truth is @@gt_rmse@@\,m with a maximum of @@gt_max@@\,m and @@gt_in@@\% of points within 0.1\,m (A+C: @@gt_ac_rmse@@\,m, maximum @@gt_ac_max@@\,m). The floor is set by the localization noise itself: even FIX50 reaches only @@gt_f50@@\,m against ground truth. The 0.1\,m result is therefore not an artefact of measuring against the onboard estimate, but it holds for a vehicle whose own localization error is about 1\,cm; absolute accuracy cannot be better than the vehicle's localization.
+
+\subsection{Rate--fidelity trade-off}
+Fig.~\ref{fig:pareto} plots fidelity against message rate. For the live twin the event-triggered curves lie below the fixed-rate curve between about 1 and 2.5 msg/s (A+C with $\varepsilon=0.05$\,m: p95 0.049\,m at 1.18 msg/s; 1\,Hz: 0.120\,m); above about 2.5 msg/s fixed-rate streaming with a DR twin is as good or better, and ETSI CAM lies on the fixed-rate curve. For the reconstructed trajectory all methods fall on nearly one curve: reconstruction accuracy is governed by the message rate rather than by the trigger.
+
+@@PARETO@@
+
+\subsection{Motion-derivative triggers (O1)}\label{sec:rate}
+Table~\ref{tab:rate} compares the submitted change trigger B with the true rate trigger B$_r$. All settings cut the rate by at least 93\% against 50\,Hz, but neither form bounds the error: on an ideal link B alone reaches 0.155\,m and B$_r$ (10$^\circ$/s) @@br_ideal_max@@\,m, against @@a_ideal_max@@\,m for A, because slow drift does not change steering or acceleration. B$_r$ also sends more messages than B (@@br_rate@@ vs.\ 1.25 msg/s, for a p95 of 0.063 vs.\ 0.073\,m), and on the real segments A+B$_r$+C sends the most messages of the event-triggered variants. This answers O1: motion derivatives give large savings and good average fidelity, but a hard position bound needs a trigger on the predicted position, so B is optional; it remains useful in urban driving, where A+B+C lowers the live maximum from 0.60 to 0.24\,m at 55\% more messages.
+
+@@RATETABLE@@
+
+\subsection{Ablation}
+Table~\ref{tab:ablation} isolates the components on identical runs. A makes the ideal-link bound hold (maximum 0.0998\,m). C drives reconstruction accuracy (O3): Hermite reconstruction cuts the reconstruction RMSE from 0.0301 to 0.0113\,m ($-62\%$) and the RMSE on non-transmitted points from 0.0305 to 0.0114\,m, whereas linear interpolation is worse than none (89.4\% within 0.1\,m). CTRA beats CTRV and CV (1.27 vs.\ 1.60 and 1.72 msg/s), and a heartbeat longer than 1\,s raises the live maximum.
+
+@@ABLATION@@
+
+\subsection{Network robustness}\label{sec:net}
+Table~\ref{tab:net2} evaluates the revision's extensions under four channel profiles. On the i.i.d.\ 1\% channel, A+C+L+R sends @@v_rate@@ msg/s with live p95 @@v_p95@@\,m and mean per-trajectory maximum @@v_max@@\,m [@@v_max_ci@@], against @@ac_max@@\,m for A+C; its single worst live error is @@v_glob_live@@\,m (@@vr_glob_live@@\,m under the realistic profile). Its reconstruction RMSE is @@v_rec_rmse@@\,m and its worst reconstructed point @@v_glob_rec@@\,m (@@vr_glob_rec@@\,m under the realistic profile). R contributes most of the worst-case gain, because a lost update is now repaired after 250\,ms instead of at the next trigger or heartbeat: at 10\% loss the maximum is @@i10_max@@\,m instead of @@i10_ac_max@@\,m. L lowers the p95, and on an ideal link it lowers the maximum from @@a_ideal_max@@ to @@la_ideal_max@@\,m. The cost is @@v_dl@@\,B/s of downlink ACKs, so the total on-wire rate is @@v_wire@@\,B/s, still @@v_wirered@@\% below 50\,Hz. Under burst loss (GE 5\%) the worst case remains @@ge5_max@@\,m: when every packet in a 0.3\,s burst is lost, neither retransmission nor look-ahead can update the twin until the burst ends. @@TESTS@@
+
+@@NET2TABLE@@
+
+\subsection{Cloud cost (indicative)}
+@@CLOUD@@
+
+% =============================================================================================
+\section{Discussion and Limitations}\label{sec:discussion}
+\textbf{What the results support.} Triggering on the error of a predictor shared by edge and cloud cuts uplink traffic by about 97\% against 50\,Hz and by 72--76\% against the CAM rules while keeping the \emph{reconstructed} trajectory within 0.1\,m on all synthetic runs (also against ground truth) and for @@rs_pooled_in@@\% of the points of @@rs_n@@ real segments (worst @@rs_glob_rec@@\,m). The live twin is bounded by $\varepsilon$ only on an ideal link; with the delay-aware look-ahead and ACK-based recovery its typical worst case falls substantially (mean per-trajectory maximum @@real_max@@\,m under the realistic channel, from @@real_ac_max@@\,m for A+C), but isolated errors remain far larger (up to @@rs_glob_live@@\,m on the real segments).
+
+\textbf{What they do not support.}
+\begin{itemize}
+\item \emph{Real-time fidelity on real cellular links.} The channel models are assumptions; no measurement over a live cellular network was made. Under bursts of several hundred milliseconds the live error can exceed 0.5\,m. Applications that need a guaranteed real-time bound should not rely on the live twin alone.
+\item \emph{Data.} The real data are 188 one-minute segments from one commute dataset, mostly highway; the low-speed segments include surface streets but not dense urban traffic, and the synthetic urban scenario remains simulated. highD, NGSIM, nuScenes or other urban data were not evaluated.
+\item \emph{Ground truth.} Only the synthetic data have independent ground truth; real errors are relative to the vehicle's fused pose.
+\item \emph{Bandwidth.} On-wire bytes are an IP-level estimate and do not represent radio-resource cost.
+\item \emph{Cloud cost.} Single-process Python on a laptop; the fleet figures are indicative relative costs, not a demonstration of production capacity.
+\item \emph{Novelty.} The contribution is the integration and its evaluation, not a new estimation principle.
+\end{itemize}
+
+\textbf{Future work.} Validation on a cellular testbed or with measured traces; real urban data; adaptive $\varepsilon$ and look-ahead driven by measured delay; and learned shared predictors that keep A's bound.
+
+% =============================================================================================
+\section{Conclusion}
+ETAT-DT lets an autonomous vehicle transmit its state only when the cloud's own kinematic prediction is about to exceed a 0.1\,m error, and lets the cloud reconstruct the states in between. Across 9{,}445 simulation runs on synthetic trajectories and 188 real driving segments it sent about one message per second, roughly 97\% less than a 50\,Hz stream and about three quarters less than the ETSI CAM rules, with every reconstructed point within 0.1\,m on synthetic data and @@rs_pooled_in@@\% on real data. The bound on the \emph{live} twin holds only on an ideal link; delay-aware triggering and acknowledgements reduce but do not remove its violations under realistic delay and loss, which remains the main open problem. All numbers can be regenerated from the public repository.
+
+\section*{Data and Code Availability}
+\begin{itemize}
+\item \emph{Dataset (real driving data):} comma2k19 by comma.ai, MIT licence. The original segment is the \texttt{Example\_1} segment of \url{https://github.com/commaai/comma2k19} (commit \texttt{4c7f1a6}); the 187 additional segments are from \texttt{Chunk\_1} of \url{https://huggingface.co/datasets/commaai/comma2k19}.
+\item \emph{Dataset (synthetic):} the 30 synthetic trajectories are generated by \texttt{src/trajectories.py} in our repository (seeds 0--9 per scenario).
+\item \emph{Base paper code and models (CAM-model):} the official MATLAB generator and Markov model files of the base paper~\cite{molina2020cam}, \url{https://github.com/msepulcre/CAM-model} (commit \texttt{1570cdb}, GPL-3.0); our Python port is \texttt{src/cam\_model.py}.
+\item \emph{Our code repository (this paper):} \url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}: protocol and simulation code, raw per-run CSV files, aggregated tables, and the scripts that regenerate every number and table in this paper (\texttt{run\_all.sh}). Released under GPL-3.0 because it ports GPL-3.0 code.
+\end{itemize}
+
+% =============================================================================================
+\begin{thebibliography}{99}
+\footnotesize
+@@BIB@@
+\end{thebibliography}
+
+\end{document}
