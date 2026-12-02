@@ -190,7 +190,7 @@ Table~\ref{tab:related} summarizes the related work. Twin-synchronization studie
 \node[twin, right=10mm of twin, yshift=9mm, minimum height=9mm] (live) {Live twin (now)};
 \node[new, right=10mm of twin, yshift=-9mm, minimum height=9mm] (log) {Trajectory log (C)};
 \draw[->, thick] (sens) -- (trig);
-\draw[->, thick] (trig) -- node[above, font=\footnotesize] {28\,B state} (net);
+\draw[->, thick] (trig) -- (net);
 \draw[->, thick] (net) -- (twin);
 \draw[->, thick] (twin.east) -- (live.west);
 \draw[->, thick] (twin.east) -- (log.west);
