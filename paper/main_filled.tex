@@ -185,10 +185,10 @@ Table~\ref{tab:related} summarizes the related work. Twin-synchronization studie
   grp/.style={dashed, rounded corners=5pt, inner sep=6pt}]
 \node[box] (sens) {Vehicle state\\ at 50\,Hz};
 \node[new, right=8mm of sens] (trig) {\textbf{Edge trigger}\\ A: $\|p_k-\hat p_k\|>\varepsilon$\\ L: $\|f(s_k,\ell)-\hat p(t_k{+}\ell)\|>\varepsilon$\\ R: no ACK within 250\,ms\\ heartbeat 1\,s\quad (B: optional)};
-\node[box, below=7mm of trig] (pred) {Shared CTRA predictor\\ $\hat p(t)=f(m_j,\,t-t_j)$};
+\node[box, below=13mm of trig] (pred) {Shared CTRA predictor\\ $\hat p(t)=f(m_j,\,t-t_j)$};
 \node[box, fill=black!4, right=12mm of trig] (net) {Cellular\\ uplink};
 \node[twin, right=12mm of net] (twin) {\textbf{Cloud twin}\\ (ingest, update)};
-\node[twin, below=7mm of twin] (cpred) {Same CTRA predictor};
+\node[twin, minimum height=10mm] (cpred) at (twin |- pred) {Same CTRA\\ predictor};
 \node[twin, right=10mm of twin, yshift=9mm, minimum height=9mm] (live) {Live twin (now)};
 \node[new, right=10mm of twin, yshift=-9mm, minimum height=9mm] (log) {Trajectory log (C)};
 \draw[->, thick] (sens) -- (trig);
@@ -198,8 +198,9 @@ Table~\ref{tab:related} summarizes the related work. Twin-synchronization studie
 \draw[->, thick] (twin.east) -- (log.west);
 \draw[->] (pred) -- (trig);
 \draw[->] (cpred) -- (twin);
-\draw[dashed, cE, line width=0.9pt] (pred.east) -- node[below, text=cE, font=\footnotesize] {identical model and inputs} (cpred.west);
-\draw[->, cB, dashed, thick] (twin.north) -- ($(twin.north |- trig.north)+(0,3.5mm)$) -- node[below, text=cB, font=\footnotesize] {ACK (downlink)} ($(trig.north)+(4mm,3.5mm)$) -- ([xshift=4mm]trig.north);
+\draw[dashed, cE, line width=0.9pt] (pred.east) -- (cpred.west);
+\coordinate (ackY) at ($(trig.south)+(0,-5.5mm)$);
+\draw[->, cB, dashed, thick] ([xshift=-9mm]twin.south) -- ([xshift=-9mm]twin.south |- ackY) -- node[above, text=cB, font=\footnotesize] {ACK (downlink)} ([xshift=14mm]trig.south |- ackY) -- ([xshift=14mm]trig.south);
 \begin{scope}[on background layer]
 \node[grp, draw=black!45, fill=cB!4, fit=(sens)(trig)(pred), label={[font=\small\bfseries]above:Vehicle (edge)}] {};
 \node[grp, draw=cA, fill=cA!12, fit=(twin)(cpred)(live)(log), label={[font=\small\bfseries, text=cA]above:Cloud digital twin}] {};
