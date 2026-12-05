@@ -1,0 +1,136 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{amsmath}
+\definecolor{rev}{HTML}{3D4B8C}
+\newcommand{\comment}[2]{\par\medskip\noindent\colorbox{rev!8}{\parbox{\dimexpr\linewidth-2\fboxsep}{\textbf{#1 --- #2}\\[2pt]}}\par}
+\newcommand{\quoted}[1]{{\color{rev}\itshape #1}\par\smallskip}
+\newcommand{\reply}{\noindent\textbf{Response.} }
+\newcommand{\change}{\noindent\textbf{Changes in the manuscript.} }
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Response to the Second Review (R2)}\\[4pt]
+\emph{Event-Triggered Adaptive Telemetry Protocol for Cellular Bandwidth Optimization in Edge-Cloud Autonomous Driving Digital Twins}\\[2pt]
+Daniyal Qureshi, Basharat Hussain, Muhammad Islam\\[2pt]
+Recommendation received: Major Revision
+\end{center}
+
+We thank the reviewer for a precise review. We addressed every comment. Where the evidence could only be strengthened in part, we say so and narrow the claim instead. All new numbers come from experiments run end to end on the first author's laptop with the code in the public repository (\url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}), which now contains the second revision's code, raw results and analysis scripts (\texttt{src/analyze\_r2.py}, tables \texttt{R10}--\texttt{R20}). Sections are referred to by their titles in the revised manuscript.
+
+\textbf{Summary of the main changes.}
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \emph{Drive-level statistics} for all real comma2k19 results: cluster bootstrap over the 21 drives and paired tests on drive means (M1). One earlier segment-level difference does not survive and is no longer claimed.
+\item \emph{Proposition~1}: a formal statement, with assumptions and proof, of the only guarantee (live twin, ideal link). Every other accuracy figure is labelled empirical, and the title is reverted to the approved title without ``bounded error'' (M2, m3).
+\item \emph{Replay of measured LTE traces} recorded while driving on three US networks, uplink and downlink, on all comma2k19 segments: @@n_trace@@ runs (M3). Claims about operational cellular performance are restricted accordingly.
+\item \emph{Urban data}: @@u_n@@ real vehicle tracks from the two NGSIM urban arterials (Peachtree St., Atlanta; Lankershim Blvd., Los Angeles), @@u_min@@ minutes in total, @@n_urban@@ runs (M4).
+\item \emph{Message handling} specified (out-of-order, late, duplicated, retransmitted messages) and checked by a new test. The test found a defect in the deployable cloud service, now fixed; no reported result changes (M5).
+\item \emph{Technical comparison} with event-triggered estimation and twin synchronization, in the text and in Table~I (M6).
+\item Sensitivity of the look-ahead and ACK timeout (@@n_sens@@ runs), an exponential-backoff variant of R, clarified CAM size assumptions, and explicit limits of the fleet extrapolation (m1--m4).
+\item Two new verified journal references on NGSIM data quality (Coifman and Li, Transportation Research Part B, 2017; Montanino and Punzo, Transportation Research Part B, 2015), both with DOIs.
+\end{itemize}
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 1}{Statistical validity}
+\quoted{Reassess the statistical analysis considering the clustering of real driving segments within 21 drives. Establish whether the reported confidence intervals and significance tests remain valid.}
+\reply We agree that segments of one drive are not independent: they share the driver, the car, the road and the time of day. We now treat the \emph{drive} as the unit for every comma2k19 result. Confidence intervals come from a cluster bootstrap that resamples whole drives (10{,}000 resamples), and paired Wilcoxon tests use per-drive means ($n=21$), Holm-corrected as before. The drives contribute 2--15 segments each (mean 8.9).
+
+\emph{Intervals.} The cluster intervals are slightly wider. For ETAT-DT under the realistic channel, the message rate @@rs_rate@@ msg/s has a 95\% interval of [@@m1_rate_ci@@] by drive vs.\ [@@m1_rate_segci@@] by segment. The mean per-segment live maximum has [@@m1_max_ci@@] by drive vs.\ [@@m1_max_segci@@] by segment.
+
+\emph{Tests.} All but one of the paired comparisons keep their conclusion at the 5\% level. A+C+L vs.\ A+C in reconstruction RMSE was not significant with segments and remains not significant with drives ($p_{\text{Holm}}=@@m1_p_lac@@$). The exception: with segments as units, the CAM rules have a significantly lower mean live maximum than ETAT-DT under the realistic channel ($p_{\text{Holm}}<10^{-4}$). With drives as units the difference is not significant ($p_{\text{Holm}}=@@m1_p_etsimax@@$; ETAT-DT is lower in @@m1_frac_etsimax@@\% of drives). This shows that the clustering matters, and we no longer claim a worst-case difference between the two.
+
+\change Statistics subsection (new paragraph ``Clustering''); all real-data intervals and tests in the Results are drive-level. New tables in the repository: \texttt{R10} (cluster vs.\ segment intervals), \texttt{R11}/\texttt{R11s} (drive- and segment-level tests), \texttt{R12}, \texttt{R13}. For the NGSIM tracks, each vehicle is a unit stratified by site, and the text states that these intervals describe the two sites, not urban driving in general.
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 2}{Error guarantees}
+\quoted{Clearly distinguish the ideal-link theoretical guarantee from empirical performance under realistic delay and packet loss. Avoid implying that the reconstructed trajectory is universally bounded by 0.1 m.}
+\reply We agree, and we restructured the paper around this distinction.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \emph{Proposition~1} (Methodology, trigger A) states the only guarantee formally. Assume (i) no loss and zero delay, (ii) the same predictor and the same quantized message on both sides, and (iii) error measured at the 50\,Hz samples against the vehicle's own state estimate. Then the live twin's error is at most $\varepsilon$ at every non-transmitted sample and at most the quantization error at every transmitted one. A short proof follows.
+\item The text after the proposition lists what it does \emph{not} cover: inter-sample instants, error against the true position, delayed or lost messages, and the reconstructed trajectory. The Hermite curve differs from the predictor, so reconstruction accuracy is not guaranteed even on an ideal link.
+\item All other figures are called empirical. For the reconstruction we report the share of points within 0.1\,m and the worst point, not a bound. Under the realistic channel, @@rs_pooled_in@@\% of the reconstructed points of the real segments are within 0.1\,m, and @@rs_nviol@@ segments contain points above it (worst @@rs_glob_rec@@\,m). The threshold sweep shows reconstructed points up to @@sens_worst_rec@@\,m when the ACK timeout is 0.4\,s or longer.
+\item The title is reverted to the approved title, without ``Bounded Trajectory-Reconstruction Error''. The abstract, contributions, results summary, discussion and conclusion were reworded accordingly.
+\end{itemize}
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 3}{Network validation}
+\quoted{The communication environment is simulated. Either provide measured cellular network validation or appropriately restrict claims concerning operational cellular performance.}
+\reply We did both, as far as we could without access to a cellular testbed.
+
+\emph{Measured traces.} We replay three public LTE traces recorded while driving (Verizon, T-Mobile and AT\&T; uplink and downlink), published with the Mahimahi emulator and recorded for Winstein \emph{et al.}, USENIX NSDI 2013. Each trace lists the instants at which the network could deliver a packet, so it contains the measured capacity, its fluctuations and its outages. Our replay follows Mahimahi's semantics: a fixed 15\,ms base delay, plus the wait for the next free delivery opportunity, with an unbounded queue. We ran FIX50, the CAM rules, A+C, A+C+L, A+C+L+R and a backoff variant on all 187 real segments, with every message and ACK replayed (Results, new subsection ``Replay of measured LTE traces'', Table~VI(c)). The main findings:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item On the well-provisioned T-Mobile trace, the results are similar to the modelled channels. A+C+L has a live p95 of @@tr_t_acl_p95@@\,m and a mean per-segment maximum of @@tr_t_acl_max@@\,m at @@tr_t_acl_rate@@ msg/s; the CAM rules send @@tr_t_etsi_rate@@ msg/s.
+\item The Verizon and AT\&T traces contain outages of up to @@tr_gap_v@@\,s and @@tr_gap_a@@\,s. During them nothing reaches the cloud, and the live error of every protocol reaches metres to tens of metres. This is a property of the link, not of the trigger.
+\item Sending less helps on constrained links. The 50\,Hz stream queues behind capacity dips and arrives late, so its live twin is worse than A+C+L's.
+\item The fixed 250\,ms ACK timeout of R is counterproductive in long outages, because it keeps re-sending into the queue. Exponential backoff largely removes this penalty. Because the traces contain no packet loss, R brings no gain over A+C+L there.
+\item Reconstruction is unaffected by delay: every reconstructed point of the event-triggered variants is within 0.1\,m on all three traces.
+\end{itemize}
+
+\emph{Restricted claims.} A trace replay is an emulation of measured capacity. It is not a test over a live network: it has no radio-layer loss, no real protocol stack, and other users' traffic only as far as it shaped the recorded capacity. The manuscript says this in the network-model description, the discussion and the abstract, and it makes no claim about operational cellular performance. A live-network or testbed validation is listed as future work.
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 4}{Generalization to urban driving}
+\quoted{The real dataset is predominantly highway-oriented. The applicability of the findings to dense urban driving and more diverse traffic conditions remains insufficiently demonstrated.}
+\reply We added real urban trajectories from the public NGSIM dataset (US DOT). We use both of its urban arterial sites, Peachtree Street (Atlanta) and Lankershim Boulevard (Los Angeles), which have signalized intersections, queues and turning traffic. After documented pre-processing (Data subsection), @@u_n@@ car tracks remain (Peachtree @@u_np@@, Lankershim @@u_nl@@; @@u_min@@\,min). Their mean speed is @@u_v@@\,m/s, and the cars are stopped @@u_stop@@\% of the time. The pre-processing removes ambiguous vehicle ids, smooths the video positions, takes the heading over travelled distance, and discards implausible tracks. All counts are reported.
+
+Results (Table~VI(b), new subsection ``Urban driving (NGSIM)''): @@u_summary@@
+
+\emph{Limits, stated in the paper.} NGSIM positions are smoothed roadside-video tracks, not onboard localization; they contain known measurement errors (two new references). NGSIM also has no steering signal, so B could not be tested in urban traffic. Two arterials in two US cities in 2005 do not cover all urban driving: pedestrians and dense mixed traffic, other countries and weather are not represented.
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 5}{Protocol specification}
+\quoted{Clarify the handling of out-of-order, delayed, duplicated, and retransmitted messages in the cloud reconstruction process.}
+\reply The manuscript now specifies this (Methodology, ``Cloud twin service and reconstruction'', paragraph ``Message handling''). Every message carries its generation time and a sequence number, and the cloud orders states by generation time, never by arrival.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \emph{Out-of-order and delayed messages:} the live twin replaces its state only with a newer one, so a late message never moves it back in time. The log inserts every received state in generation order, so a late message still improves the reconstruction.
+\item \emph{Duplicates:} a second copy of a state (same vehicle and generation time) is dropped.
+\item \emph{Retransmissions:} R re-sends the vehicle's \emph{current} state with a new timestamp, so a retransmission is an ordinary new message. If the original arrives later, it is handled as a late message.
+\end{itemize}
+We added a test (\texttt{tests/test\_message\_handling.py}). It checks that the reconstruction is identical when the received messages are shuffled and 20\% are duplicated. It also checks that duplicates do not change the live twin, and that the live twin always holds the newest-generated state among those that have arrived (5\% of messages delayed by 0.2--1.5\,s). The deployable service is tested in the same way, using the real 28-byte encoding. Writing this test exposed a defect in the first version's deployable service: its log assumed in-order arrival and failed this test. We fixed it (sorting and de-duplication by generation time). The simulator that produced all reported numbers already ordered messages by generation time; we re-ran the affected configurations and confirmed that no reported result changes.
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 6}{Novelty and technical comparison}
+\quoted{Strengthen the technical comparison with existing event-triggered estimation and digital-twin synchronization approaches to establish the significance of the proposed integration.}
+\reply The related-work section now compares trigger A technically with event-based estimation, and Table~I was revised accordingly. Like the innovation-based trigger of Wu \emph{et al.}, A fires on the receiver's prediction error, not on the sender's own change. Like the set-valued view of Shi \emph{et al.}, a missing message is informative: on an ideal link it tells the cloud that its error is at most $\varepsilon$. A differs in three ways:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item The shared predictor is a deterministic nonlinear CTRA model rather than a Kalman filter on a linear-Gaussian model, so the guarantee is a hard bound on the vehicle's own estimate, not on an error covariance.
+\item The set-valued inference is valid only without delay and loss, which is why L and R are needed and why the live error under delay and loss is measured rather than derived.
+\item The cloud also rebuilds past states (C), which remote-estimation work does not address.
+\end{enumerate}
+We also point out that the same shared-model principle has long been used for dead reckoning in distributed interactive simulation (IEEE Std 1278.1). This further supports the view, already stated in the paper, that the contribution is the integration and its evaluation, not a new estimation principle. Against twin synchronization, the text now states the difference in metric: synchronization work measures freshness (delay, age of the twin), whereas we measure the spatial error of the state the twin holds, which a fresh but sparse stream does not bound.
+
+% -----------------------------------------------------------------------------------------
+\comment{Minor comment 1}{CAM comparison and message sizes}
+\quoted{Clarify the CAM comparison and its common message-size assumptions.}
+\reply The paragraph ``How CAMs are compared'' (Methodology, wire format) now states it explicitly. Everywhere except the fleet estimate, the CAM baseline means the ETSI CAM \emph{generation rules} applied to the same 28-byte record, which isolates \emph{when} to send. Real CAMs are much larger (297--421\,B mean in our reproduction of the base paper's models) because they carry further containers and security information. We use those sizes only in the fleet estimate, where they are labelled separately. Our record carries no per-message signature; a deployed system would add authentication bytes to every protocol's messages, which leaves message-rate ratios unchanged but reduces byte ratios.
+
+\comment{Minor comment 2}{Look-ahead and ACK thresholds}
+\quoted{Improve the justification of the look-ahead and acknowledgement thresholds.}
+\reply We explain where the values come from: about the 95th percentile of the assumed one-way delay for $\ell=80$\,ms, and just above the 99th-percentile round trip for $T_{\mathrm{ack}}=250$\,ms. We also swept both on the real segments under the realistic channel, now with ACKs that count as missing when they arrive after the timeout. Both are trade-offs rather than optima.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \emph{Look-ahead.} From $\ell=0$ to 0.2\,s, the mean per-segment live maximum falls from @@sens_la0_max@@ to @@sens_la2_max@@\,m, while the rate rises from @@sens_la0_rate@@ to @@sens_la2_rate@@ msg/s.
+\item \emph{ACK timeout.} From 0.15\,s to 1\,s, the mean maximum rises from @@sens_a15_max@@ to @@sens_a1_max@@\,m, with fewer retransmissions. Timeouts of 0.4\,s or more let some reconstructed points exceed 0.1\,m.
+\item \emph{ACK model.} Counting late ACKs as missing changes little relative to the first version's ACK model.
+\item \emph{Backoff.} An exponential-backoff variant of R helps in the long outages of the measured traces but not under the burst-loss model, so no fixed policy is best on every channel. An RTT-adaptive timeout is listed as future work.
+\end{itemize}
+We keep 80\,ms and 250\,ms as a middle setting and report the alternatives (Results, ``Network robustness'', paragraph ``Thresholds of L and R'').
+
+\comment{Minor comment 3}{Terminology}
+\quoted{Maintain consistent terminology for theoretical guarantees and empirical error performance.}
+\reply ``Guarantee'' now refers only to Proposition~1 (live twin, ideal link). Measured results are described as empirical, as shares within 0.1\,m, as means of per-trajectory maxima and as worst cases. We removed phrases such as ``bounded reconstruction'' from the title, the abstract, the results and the conclusion, and replaced ``bound'' in the results with ``0.1\,m target'' or with the measured share.
+
+\comment{Minor comment 4}{Fleet extrapolation}
+\quoted{Clarify the limitations of fleet-scale computational extrapolations.}
+\reply The cloud-cost subsection now states that the fleet figures are linear extrapolations: they ignore batching, contention, storage and replication; they assume that every vehicle sends at the mean rate of our mostly highway trajectories (the NGSIM urban rates differ) and evenly in time; and they count IP-level bytes only. It states that the figures indicate relative cost, not production capacity.
+
+\medskip
+We hope that these changes address the reviewer's concerns, and we thank the reviewer again for comments that improved the paper, in particular for the comment on clustering, which changed one of our conclusions.
+
+\end{document}

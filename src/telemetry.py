@@ -99,7 +99,7 @@ def predict_vec(x0, y0, psi0, v0, a0, w0, tau):
 
 def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, model="ctra",
              md_min_gap=0.1, check_period=0.1, la=0.0, rate_dtheta=10.0, rate_jerk=2.0,
-             channel=None, ack_timeout=None):
+             channel=None, ack_timeout=None, ack_backoff=False):
     """Return the indices of the 50 Hz samples that the edge transmits, and the trigger cause of each.
 
     Revision additions (all off by default, so the original protocols are unchanged):
@@ -112,6 +112,8 @@ def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, mode
                   also returns (delay, delivered, ack_received) arrays.
       ack_timeout with a channel: the cloud acknowledges every delivered message on the downlink; if the edge has no
                   ACK for its latest message after ack_timeout [s] it re-sends its current state (cause 'retx').
+      ack_backoff (revision R2) double the timeout after every unacknowledged retransmission, up to 2 s, and reset
+                  it when an ACK arrives (exponential backoff as in TCP), so the edge does not flood a link in outage.
     """
     n = len(tr["t"])
     x, y, v, psi, a, steer = tr["x"], tr["y"], tr["v"], tr["psi"], tr["a"], tr["steer_deg"]
@@ -129,6 +131,7 @@ def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, mode
         srate[lag:] = (steer[lag:] - steer[:-lag]) / (lag * DT)
         jerk[lag:] = (a[lag:] - a[:-lag]) / (lag * DT)
     n_ack = int(round(ack_timeout / DT)) if ack_timeout else None
+    n_ack0, n_ack_cap = n_ack, int(round(2.0 / DT))
     step_fixed = max(int(round(1 / (rate_hz * DT))), 1)
     sent, cause = [0], ["init"]
     dly, dlv, ackd = [], [], []
@@ -138,6 +141,8 @@ def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, mode
             return True
         d, ok = channel.send(tr["t"][j])
         ack_ok = ok and channel.ack(tr["t"][j] + d)
+        if ack_ok and n_ack is not None and getattr(channel, "rtt_aware", False):
+            ack_ok = d + channel.last_ack_delay <= ack_timeout   # a late ACK counts as missing (spurious retx)
         dly.append(d); dlv.append(ok); ackd.append(ack_ok)
         return ack_ok
 
@@ -208,6 +213,8 @@ def run_edge(tr, proto, eps=0.1, rate_hz=50, dtheta=2.0, da=0.5, t_max=1.0, mode
             break
         sent.append(j); cause.append(reason)
         last_acked = transmit(j) if channel is not None else True
+        if ack_backoff and n_ack is not None:
+            n_ack = n_ack0 if last_acked else (min(2 * n_ack, n_ack_cap) if reason == "retx" else n_ack)
         s = j
     if channel is not None:
         return np.array(sent), np.array(cause), np.array(dly), np.array(dlv), np.array(ackd)
@@ -304,7 +311,65 @@ class Channel:
         return d, ok
 
     def ack(self, t):
-        return not self._lost(t + self._delay(t), "down")
+        d = self._delay(t)
+        self.last_ack_delay = d
+        return not self._lost(t + d, "down")
+
+
+_TRACE_CACHE = {}
+
+
+def _load_trace(path):
+    if path not in _TRACE_CACHE:
+        a = np.loadtxt(path, dtype=np.int64)
+        _TRACE_CACHE[path] = (np.sort(a).astype(float) / 1000.0, max(float(a.max()) / 1000.0, 1e-3))
+    return _TRACE_CACHE[path]
+
+
+class TraceChannel:
+    """Trace-driven cellular channel (revision R2): replays measured LTE delivery-opportunity traces recorded while
+    driving (Mahimahi format: one line per opportunity to deliver one packet of up to 1500 bytes, in ms; the trace
+    loops, as in Mahimahi). Every telemetry message or ACK (< 1500 B) is one packet. One-way delay =
+    base (fixed propagation/processing part, a stated assumption) + waiting time until the next unused delivery
+    opportunity after the packet is sent, so capacity dips and outages recorded in the trace delay the packets.
+    The queue is unbounded (Mahimahi's default), so the channel itself never drops a packet; optional extra loss
+    ('iid', q). Uplink and downlink use their own traces and independent random start offsets.
+    With rtt_aware=True an ACK that arrives after the edge's ACK timeout counts as missing."""
+    rtt_aware = True
+
+    def __init__(self, rng, up_path, down_path, base=0.015, loss=("iid", 0.0)):
+        self.rng, self.base, self.loss = rng, base, loss
+        self.tr = {"up": _load_trace(up_path), "down": _load_trace(down_path)}
+        self.off = {k: rng.uniform(0, v[1]) for k, v in self.tr.items()}
+        self.used = {"up": set(), "down": set()}
+        self.first = True
+        self.last_ack_delay = 0.0
+
+    def _wait(self, t, side):
+        a, per = self.tr[side]
+        tt = t + self.base + self.off[side]
+        cyc = int(np.floor(tt / per))
+        i = int(np.searchsorted(a, tt - cyc * per, "left"))
+        while True:
+            if i >= len(a):
+                cyc, i = cyc + 1, 0
+            key = cyc * len(a) + i
+            if key not in self.used[side]:
+                self.used[side].add(key)
+                return cyc * per + a[i] - self.off[side] - t
+            i += 1
+
+    def send(self, t):
+        d = self._wait(t, "up")
+        ok = not (self.loss[1] > 0 and self.rng.random() < self.loss[1])
+        if self.first:
+            ok, self.first = True, False
+        return d, ok
+
+    def ack(self, t):
+        d = self._wait(t, "down")
+        self.last_ack_delay = d
+        return not (self.loss[1] > 0 and self.rng.random() < self.loss[1])
 
 
 # ---------------------------------------------------------------------------------- cloud estimators
@@ -341,8 +406,20 @@ def cloud_online(tr, msgs, t_arr, est="dr", model="ctra"):
     return ex, ey
 
 
+def normalize_rx(msgs):
+    """Cloud-side message handling (revision R2, comment M5): order received states by their generation timestamp
+    (not by arrival) and keep one copy of each generation timestamp, so out-of-order, late, duplicated and
+    retransmitted packets cannot corrupt the log. Retransmissions carry a fresh state with a new timestamp, so they
+    are ordinary messages; an exact duplicate (same vehicle and timestamp) carries the same content and is dropped."""
+    o = np.argsort(msgs["t"], kind="stable")
+    keep = np.ones(len(o), bool)
+    keep[1:] = np.diff(msgs["t"][o]) > 0
+    return {k: v[o][keep] for k, v in msgs.items()}
+
+
 def cloud_offline(tr, msgs, method="hermite", model="ctra"):
     """Reconstruct the full 50 Hz trajectory from all received messages (post-hoc digital-twin log)."""
+    msgs = normalize_rx(msgs)
     t = tr["t"]
     mt = msgs["t"]
     ex = np.full(len(t), np.nan); ey = np.full(len(t), np.nan)

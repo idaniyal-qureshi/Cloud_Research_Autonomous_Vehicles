@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate every number, table and figure of the paper (CPU only).
-# Works on Linux/macOS and on Windows (Git Bash). Takes about 12 minutes on a 4-core laptop.
+# Works on Linux/macOS and on Windows (Git Bash). The first version took about 12 minutes on a 4-core laptop;
+# the revisions add many more runs (the 16,434 NGSIM urban runs dominate the runtime).
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(pwd)"
@@ -47,13 +48,29 @@ E
 [ -f "$EXT/comma_more/index.csv" ] || $PY fetch_comma_segments.py "$EXT/comma_more" 1
 export COMMA_MORE="$EXT/comma_more"
 if command -v cygpath >/dev/null 2>&1; then export COMMA_MORE="$(cygpath -w "$COMMA_MORE")"; fi
+# Second revision (R2): measured LTE traces (Mahimahi, pinned commit) and NGSIM urban tracks (about 0.4 GB CSV).
+MMC=524fe6bda7ebe94de98d00fdbe5bf61df7a3b2d4
+mkdir -p "$EXT/mahimahi"
+for t in Verizon TMobile ATT; do for d in up down; do
+  f="$EXT/mahimahi/$t-LTE-driving.$d"
+  [ -f "$f" ] || curl -sSfL -o "$f" "https://raw.githubusercontent.com/ravinet/mahimahi/$MMC/traces/$t-LTE-driving.$d"
+done; done
+[ -f "$EXT/ngsim/ngsim_lankershim.csv" ] && [ -f "$EXT/ngsim/ngsim_peachtree.csv" ] || $PY fetch_ngsim.py "$EXT/ngsim"
+export MAHIMAHI_DIR="$EXT/mahimahi" NGSIM_DIR="$EXT/ngsim"
+if command -v cygpath >/dev/null 2>&1; then
+  export MAHIMAHI_DIR="$(cygpath -w "$MAHIMAHI_DIR")"; export NGSIM_DIR="$(cygpath -w "$NGSIM_DIR")"
+fi
+# 'all' runs the first version, the first revision and the second revision (trace, trace_b, sens, urban).
+# The urban runs need several GB of RAM per worker; lower N_PROC if memory is short.
 N_PROC="${N_PROC:-4}" $PY experiments.py all > ../results/log_experiments.txt
+$PY ../tests/test_message_handling.py   # message ordering / duplicate handling (must print PASS)
 # 4) Cloud twin micro-benchmark and UDP loopback test
 $PY cloud_bench.py > ../results/log_cloud_bench.txt
 # 5) Tables and figures
 $PY analyze.py
 $PY analyze_revision.py   # per-trajectory CIs, paired tests, revision tables (results/tables/R*.csv)
+$PY analyze_r2.py         # drive-level, trace, urban and sensitivity tables (results/tables/R14-R21)
 cd ..
-# 6) Paper tables and the response to reviewer 1 (paper/main_filled.tex, paper/R1_filled.tex)
+# 6) Paper tables and the responses to the reviewers (paper/main_filled.tex, R1_filled.tex, R2_filled.tex)
 $PY paper/build_paper.py results paper/bibitems.tex,paper/bibitems_revision.tex
 echo "done"

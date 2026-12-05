@@ -39,6 +39,10 @@ class CloudTwin:
     def reconstruct(self, vid, t_grid):
         L = self.log[vid]
         mt = np.array([s["t"] for s in L])
+        # order by generation time, drop duplicates (out-of-order / duplicated / late packets, comment M5)
+        o = np.argsort(mt, kind="stable")
+        keep = np.ones(len(o), bool); keep[1:] = np.diff(mt[o]) > 0
+        L = [L[i] for i in o[keep]]; mt = mt[o][keep]
         out = np.empty((len(t_grid), 2))
         seg = np.clip(np.searchsorted(mt, t_grid, side="right") - 1, 0, len(L) - 2)
         for k, tq in enumerate(t_grid):

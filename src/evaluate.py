@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from telemetry import OVERHEAD_B, PAYLOAD_B, Channel, cloud_offline, cloud_online, network, quantize, run_edge
+from telemetry import OVERHEAD_B, PAYLOAD_B, Channel, TraceChannel, cloud_offline, cloud_online, network, quantize, run_edge
 from trajectories import DT
 
 ACK_B = 8 + OVERHEAD_B   # downlink ACK: 8-byte payload (vehicle id + sequence number + flags) + the same overhead
@@ -13,6 +13,8 @@ ACK_B = 8 + OVERHEAD_B   # downlink ACK: 8-byte payload (vehicle id + sequence n
 
 def _err_stats(err, prefix):
     e = err[np.isfinite(err)]
+    if e.size == 0:   # e.g. trace outage: no message arrived during the whole trajectory
+        return {f"{prefix}_{k}": float("nan") for k in ("rmse", "p95", "max", "within_0p1")}
     return {
         f"{prefix}_rmse": float(np.sqrt(np.mean(e ** 2))),
         f"{prefix}_p95": float(np.percentile(e, 95)),
@@ -32,7 +34,13 @@ def evaluate(tr, proto, rng, latency="lte", loss=0.01, online_est="dr", offline=
         d, ok = network(len(idx), rng, latency, loss)
         acks = 0
     else:
-        ch = Channel(rng, duration, **channel)
+        cfg = dict(channel)
+        if cfg.pop("kind", "param") == "trace":
+            ch = TraceChannel(rng, **cfg)
+        else:
+            rtt = cfg.pop("rtt_aware", False)
+            ch = Channel(rng, duration, **cfg)
+            ch.rtt_aware = rtt
         idx, cause, d, ok, ackd = run_edge(tr, proto, model=model, channel=ch, ack_timeout=ack_timeout, **kw)
         edge_s = time.perf_counter() - t0
         acks = int(ok.sum()) if ack_timeout else 0
@@ -58,13 +66,16 @@ def evaluate(tr, proto, rng, latency="lte", loss=0.01, online_est="dr", offline=
         delivered=int(ok.sum()), duration_s=duration,
         edge_us_per_tick=edge_s / len(tr["t"]) * 1e6, cloud_us_per_tick=cloud_s / len(tr["t"]) * 1e6,
         **_err_stats(e_on, "online"), **_err_stats(e_off, "offline"),
+        online_coverage=float(np.mean(np.isfinite(e_on))),
         offline_inter_rmse=float(np.sqrt(np.nanmean(e_off[inter] ** 2))) if inter.any() else 0.0,
         **{f"cause_{c}": int(np.sum(cause == c)) for c in np.unique(cause)},
         **{k: v for k, v in kw.items()},
     )
     if channel is not None:
         out.update(ack_timeout=ack_timeout or 0.0, downlink_Bps=acks * ACK_B / duration,
-                   total_wire_Bps=rate * (PAYLOAD_B + OVERHEAD_B) + acks * ACK_B / duration)
+                   total_wire_Bps=rate * (PAYLOAD_B + OVERHEAD_B) + acks * ACK_B / duration,
+                   delay_mean=float(np.mean(d[ok])), delay_p95=float(np.percentile(d[ok], 95)),
+                   delay_max=float(np.max(d[ok])))
     if "x_true" in tr:   # synthetic traces: error against the noise-free ground truth as well
         out.update(**_err_stats(np.hypot(ox - tr["x_true"], oy - tr["y_true"]), "online_gt"),
                    **_err_stats(np.hypot(fx - tr["x_true"], fy - tr["y_true"]), "offline_gt"))

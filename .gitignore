@@ -2,3 +2,6 @@ ext/
 __pycache__/
 *.pyc
 ext_fetch.log
+ext_ngsim.log
+r2_*.log
+recheck.log

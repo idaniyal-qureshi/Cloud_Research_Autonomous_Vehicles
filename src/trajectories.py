@@ -259,6 +259,71 @@ def comma_more_segments(min_dur=50.0):
     return out, skipped
 
 
+NGSIM_DIR = os.environ.get("NGSIM_DIR", os.path.join(os.path.dirname(__file__), "..", "ext", "ngsim"))
+FT = 0.3048
+
+
+def ngsim_trajectories(site, min_dur=30.0, min_dist=50.0, max_n=None, seed=0):
+    """Urban arterial trajectories from NGSIM (see fetch_ngsim.py). Video-derived 10 Hz positions [ft].
+
+    Pre-processing (all stated in the paper):
+      * cars only (v_class == 2); one record per (vehicle_id, global_time) is required: NGSIM reuses vehicle_id
+        values, so a track is cut at time gaps > 0.15 s and any track that contains two simultaneous records with
+        the same vehicle_id is discarded as ambiguous;
+      * tracks shorter than min_dur s or travelling less than min_dist m are discarded;
+      * positions are smoothed with a Savitzky-Golay filter (2.1 s window, cubic) because raw video positions are
+        noisy, then a cubic spline gives 50 Hz samples; heading = direction of the smoothed velocity, held
+        constant while the speed is below 0.5 m/s; tracks whose smoothed speed exceeds 30 m/s or acceleration
+        exceeds 8 m/s^2 or yaw rate exceeds 2 rad/s are discarded as tracking errors;
+      * NGSIM has no steering signal: steer_deg is 0, so only protocols without trigger B are evaluated.
+    max_n: if given, a deterministic random subset (seed) of the valid tracks is returned."""
+    import pandas as pd
+    from scipy.signal import savgol_filter
+    p = os.path.join(NGSIM_DIR, f"ngsim_{site}.csv")
+    if not os.path.exists(p):
+        return [], {}
+    d = pd.read_csv(p, usecols=["vehicle_id", "global_time", "global_x", "global_y", "v_class"])
+    d = d[d.v_class == 2].sort_values(["vehicle_id", "global_time"], kind="mergesort")
+    gap = d.groupby("vehicle_id").global_time.diff()
+    d["track"] = (gap.isna() | (gap > 150)).cumsum()
+    dup_tracks = set(d.loc[d.duplicated(["vehicle_id", "global_time"], keep=False), "track"])
+    stats = dict(tracks=int(d.track.nunique()), ambiguous=len(dup_tracks), short=0, implausible=0)
+    out = []
+    for tid, g in d.groupby("track", sort=True):
+        if tid in dup_tracks:
+            continue
+        ts = (g.global_time.to_numpy() - g.global_time.iloc[0]) / 1000.0
+        X, Y = g.global_x.to_numpy() * FT, g.global_y.to_numpy() * FT
+        if ts[-1] < min_dur or len(ts) < 25 or np.hypot(X[-1] - X[0], Y[-1] - Y[0]) < min_dist:
+            stats["short"] += 1; continue
+        X = savgol_filter(X - X[0], 21, 3); Y = savgol_filter(Y - Y[0], 21, 3)
+        tq = np.arange(0, ts[-1], DT)
+        sx, sy = CubicSpline(ts, X), CubicSpline(ts, Y)
+        x, y = sx(tq), sy(tq)
+        vx, vy = sx(tq, 1), sy(tq, 1)
+        v = np.hypot(vx, vy)
+        # heading over travelled distance: direction of the chord from 1.5 m behind to 1.5 m ahead along the path,
+        # so it is held while stopped and not driven by video jitter at crawling speed
+        s = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+        su, iu = np.unique(s, return_index=True)
+        sb, sf = np.clip(s - 1.5, 0, s[-1]), np.clip(s + 1.5, 0, s[-1])
+        psi = np.unwrap(np.arctan2(np.interp(sf, su, y[iu]) - np.interp(sb, su, y[iu]),
+                                   np.interp(sf, su, x[iu]) - np.interp(sb, su, x[iu])))
+        psi = uniform_filter1d(psi, 15)
+        a = np.gradient(uniform_filter1d(v, 15), DT)
+        omega = uniform_filter1d(np.gradient(psi, DT), 15)
+        if v.max() > 30 or np.abs(a).max() > 8 or np.abs(omega).max() > 2.0:
+            stats["implausible"] += 1; continue
+        name = f"ngsim_{site}_{int(g.vehicle_id.iloc[0])}_{int(g.global_time.iloc[0])}"
+        out.append(_finish(tq, x, y, psi, v, a, omega, np.zeros_like(tq), name, f"ngsim_{site}"))
+    stats["valid"] = len(out)
+    if max_n is not None and len(out) > max_n:
+        pick = np.sort(np.random.default_rng(seed).choice(len(out), max_n, replace=False))
+        out = [out[i] for i in pick]
+    stats["used"] = len(out)
+    return out, stats
+
+
 def build_suite(n_seeds=10):
     suite = []
     for s in range(n_seeds):

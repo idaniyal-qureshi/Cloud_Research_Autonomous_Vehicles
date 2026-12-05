@@ -1,17 +1,17 @@
 {
   "micro": {
-    "ingest_us_per_msg": 3.28125,
-    "query_us": 75.0,
-    "recon_us_per_vehicle_second": 520.8333333333334
+    "ingest_us_per_msg": 1.25,
+    "query_us": 23.4375,
+    "recon_us_per_vehicle_second": 260.4166666666667
   },
   "udp": {
     "offered_dgram_per_s": 20000,
     "sent": 200000,
     "received": 200000,
     "loss_frac": 0.0,
-    "wall_s": 11.014252799999667,
-    "server_cpu_s": 4.203125,
-    "server_cpu_us_per_msg": 21.015625,
+    "wall_s": 11.517567699993378,
+    "server_cpu_s": 3.46875,
+    "server_cpu_us_per_msg": 17.34375,
     "datagram_bytes": 28
   },
   "platform": {

@@ -41,7 +41,7 @@ def repro():
     j = sep.loc["joint_from_separate"]
     m1 = s[s.m == 1]; m5 = s[s.m == 5]
     allk = s.KL_mean
-    txt = rf"""Table~\ref{{tab:repro}} lists the order-5 complete models. The structural result of~\cite{{molina2020cam}}, that separate size and interval models lose their correlation and therefore miss the joint distribution, reproduces within 10\%: the joint PDF implied by the separate models has $D_{{KL}}={j.repro_KL:.4f}$ against the paper's {j.paper_KL:.4f}, and a maximum absolute PDF difference of {j.repro_delta_max:.4f} against the paper's $\delta={j.paper_delta:.4f}$. The complete models match the trace PDFs with $D_{{KL}}$ between {allk.min():.1e} and {allk.max():.1e} over all 16 configurations ({s.paper_KL.min():.1e} to {s.paper_KL.max():.1e} in the paper). Our values are smaller because the published PDFs, unlike the raw traces, already exclude rare message sizes, and because with about 40--50 symbols and $5\times10^6$ samples the expected divergence of a perfect sampler is only a few $10^{{-6}}$. The same generated CAMs give the traffic the CAM rules imply in practice: {m5.rate.min():.2f}--{m5.rate.max():.2f} CAMs/s with mean sizes of {m5['size'].min():.0f}--{m5['size'].max():.0f}\,B, i.e.\ {m5.bps.min():.0f}--{m5.bps.max():.0f}\,B/s of payload per vehicle, and only {pct(m5.p100.min(),0)}--{pct(m5.p100.max(),0)}\% of intervals at the 100\,ms minimum. We use these figures for the fleet estimate in Section~\ref{{sec:results}}.
+    txt = rf"""Table~\ref{{tab:repro}} lists the order-5 complete models. The structural result of~\cite{{molina2020cam}}, that separate size and interval models lose their correlation and therefore miss the joint distribution, reproduces within 10\%: the joint PDF implied by the separate models has $D_{{KL}}={j.repro_KL:.4f}$ against the paper's {j.paper_KL:.4f}, and a maximum absolute PDF difference of {j.repro_delta_max:.4f} against the paper's $\delta={j.paper_delta:.4f}$. The complete models match the trace PDFs with $D_{{KL}}$ between {allk.min():.1e} and {allk.max():.1e} over all 16 configurations ({s.paper_KL.min():.1e} to {s.paper_KL.max():.1e} in the paper). Ours are smaller because the published PDFs already exclude rare sizes and, with 40--50 symbols and $5\times10^6$ samples, even a perfect sampler diverges by a few $10^{{-6}}$. The same generated CAMs give the traffic the CAM rules imply in practice: {m5.rate.min():.2f}--{m5.rate.max():.2f} CAMs/s with mean sizes of {m5['size'].min():.0f}--{m5['size'].max():.0f}\,B, i.e.\ {m5.bps.min():.0f}--{m5.bps.max():.0f}\,B/s of payload per vehicle, and only {pct(m5.p100.min(),0)}--{pct(m5.p100.max(),0)}\% of intervals at the 100\,ms minimum. We use these figures for the fleet estimate in Section~\ref{{sec:results}}.
 
 \begin{{table}}[!t]
 \centering
@@ -63,9 +63,9 @@ OEM & Scen. & $D_{{KL}}$ paper & $D_{{KL}}$ ours & CAM/s & B/CAM & B/s \\
 
 
 # ------------------------------------------------------------------------------------- main table
-MAIN_ORDER = ["FIX50 (ZOH twin)", "FIX50 (DR twin)", "FIX10", "FIX5", "FIX1", "ETSI CAM (ZOH twin)",
-              "ETSI CAM (DR twin)", "Send-on-delta 0.1 m", "B only (MD trigger)", "A only (DR trigger)", "A+B",
-              "A+C", "B+C", "A+B+C (proposed)"]
+MAIN_ORDER = ["FIX50 (ZOH twin)", "FIX50 (DR twin)", "FIX1", "ETSI CAM (ZOH twin)",
+              "ETSI CAM (DR twin)", "Send-on-delta 0.1 m", "B only (MD trigger)", "A only (DR trigger)",
+              "A+C", "A+B+C (proposed)"]   # FIX10/5, A+B and B+C rows dropped for the page limit (in results/tables)
 NAME = {"FIX50 (ZOH twin)": "FIX50, ZOH twin (proposal baseline)", "FIX50 (DR twin)": "FIX50, DR twin",
         "ETSI CAM (ZOH twin)": "ETSI CAM, ZOH twin", "ETSI CAM (DR twin)": "ETSI CAM, DR twin",
         "Send-on-delta 0.1 m": "Send-on-delta 0.1\\,m", "B only (MD trigger)": "B only (motion-deriv.)",
@@ -172,7 +172,7 @@ def pareto():
         return " ".join(f"({r.msgs_per_s:.4f},{r[met]:.5f})" for _, r in s.iterrows())
     e = o[o.sweep == "etsi"].iloc[0]
     def ax(met, ylabel, title, legend):
-        return rf"""\begin{{axis}}[width=0.49\textwidth, height=5.2cm, xmode=log, ymode=log, xlabel={{messages per second}}, ylabel={{{ylabel}}},
+        return rf"""\begin{{axis}}[width=0.49\textwidth, height=3.9cm, xmode=log, ymode=log, xlabel={{messages per second}}, ylabel={{{ylabel}}},
  title={{{title}}}, grid=major, grid style={{black!12}}, tick label style={{font=\scriptsize}}, label style={{font=\footnotesize}}, title style={{font=\footnotesize\bfseries}},
  {"legend style={font=\\scriptsize, at={(0.98,0.98)}, anchor=north east, draw=none, fill=white, fill opacity=0.85}," if legend else ""} mark size=1.6pt]
 \addplot[color=cA, mark=*, thick] coordinates {{{coords('fixed', met)}}};
@@ -312,9 +312,9 @@ def cloud():
         rows.append(f"{n} & {r.msgs_per_s_vehicle:.2f} & {fleet} & {r.ingest_vcpu:.2f} & "
                     f"{r.wire_MB_per_vehicle_hour:.2f} & {r.fleet_TB_per_month_2h_day:.2f} \\\\")
     f50 = fl.loc["FIX50 (ZOH twin)"]; pr = fl.loc["A+B+C (proposed)"]
-    txt = rf"""We measured the cost of the cloud side on the author's laptop with a single-process Python twin service. Decoding a 28-byte record and updating the twin takes {mi['ingest_us_per_msg']:.1f}\,$\mu$s of CPU per message (100{{,}}000 messages); a live query, i.e.\ CTRA prediction to the current time, takes {mi['query_us']:.1f}\,$\mu$s; and Hermite reconstruction takes about {mi['recon_us_per_vehicle_second'] / 1000:.1f}\,ms per vehicle-second of 50\,Hz trajectory. (The Windows process-time counter advances in steps of about 15.6\,ms; the ingest and query figures span 20--100 such steps, whereas the reconstruction figure spans only two and is therefore coarse.) In a UDP loopback test at {u['offered_dgram_per_s']:,} datagrams/s offered load, the server received {u['received']:,} of {u['sent']:,} datagrams (loss {100 * u['loss_frac']:.2f}\%) at {u['server_cpu_us_per_msg']:.1f}\,$\mu$s of server CPU per message including socket calls. On the edge, the A+B+C trigger costs {t('T4_main_overall').set_index('label').loc['A+B+C (proposed)'].edge_us_per_tick:.1f}\,$\mu$s per 50\,Hz sample in vectorised Python.
+    txt = rf"""We measured the cloud side on a laptop with a single-process Python twin service. Decoding a 28-byte record and updating the twin takes {mi['ingest_us_per_msg']:.1f}\,$\mu$s of CPU per message (100{{,}}000 messages); a live query, i.e.\ CTRA prediction to the current time, takes {mi['query_us']:.1f}\,$\mu$s; and Hermite reconstruction takes about {mi['recon_us_per_vehicle_second'] / 1000:.1f}\,ms per vehicle-second of 50\,Hz trajectory. (These figures span few ticks of the 15.6\,ms Windows timer and are coarse.) In a UDP loopback test at {u['offered_dgram_per_s']:,} datagrams/s offered load, the server received {u['received']:,} of {u['sent']:,} datagrams (loss {100 * u['loss_frac']:.2f}\%) at {u['server_cpu_us_per_msg']:.1f}\,$\mu$s of server CPU per message including socket calls. On the edge, the A+B+C trigger costs {t('T4_main_overall').set_index('label').loc['A+B+C (proposed)'].edge_us_per_tick:.1f}\,$\mu$s per 50\,Hz sample in vectorised Python.
 
-Scaling these measured costs linearly to a fleet of 10{{,}}000 vehicles (two driving hours per day, 30 days): at 50\,Hz the fleet produces 500{{,}}000 messages/s, which needs {f50.ingest_vcpu:.1f} vCPUs for ingestion alone at the measured per-message cost and {f50.fleet_TB_per_month_2h_day:.2f}\,TB of uplink traffic per month at two driving hours per day. A+B+C needs {pr.ingest_vcpu:.2f} vCPUs and {pr.fleet_TB_per_month_2h_day:.2f}\,TB. CAM-fed twins carrying real CAM sizes (297--421\,B instead of 28\,B) would be about ten times costlier in bytes than A+B+C. These are linear extrapolations of single-process measurements; absolute vCPU numbers depend on the implementation, but the ratios between systems follow directly from the measured message rates.
+Scaled linearly to 10{{,}}000 vehicles driving two hours a day for 30 days, 50\,Hz means 500{{,}}000 messages/s, {f50.ingest_vcpu:.1f} vCPUs for ingestion and {f50.fleet_TB_per_month_2h_day:.2f}\,TB of uplink per month; A+B+C needs {pr.ingest_vcpu:.2f} vCPUs and {pr.fleet_TB_per_month_2h_day:.2f}\,TB, and CAM-fed twins with real CAM sizes (297--421\,B) would need about ten times A+B+C's bytes. These are linear extrapolations: they ignore batching, contention, storage and replication, assume every vehicle sends at the mean rate of our mostly highway trajectories (urban rates differ, Section~\ref{{sec:urban}}) and evenly in time, and count IP-level bytes only. They indicate relative cost, not production capacity.
 
 \begin{{table}}[!t]
 \centering
@@ -460,6 +460,68 @@ System & HW & Mid & Low & p95 & max & max [m] & $\le$0.1 [\%] \\
 \end{tabular}
 \end{table}"""
 
+
+
+def validation_table():
+    """R2: one table* with three panels: comma2k19 (as before), NGSIM urban (M4), measured LTE traces (M3)."""
+    cls = R("R7_real_by_class")
+    pooled = R("R8_real_pooled_ci").set_index("label")
+    u = R("R16_urban_ci")
+    tr = R("R14_trace_ci")
+    c = cls.drop_duplicates("scenario").set_index("scenario").n_traj
+    rows = [r"\multicolumn{8}{@{}l}{\emph{(a) comma2k19, " + f"{int(c.sum())}" + r" real segments (21 drives, mostly highway); msg/s per speed class: HW $\ge$22, Mid 10--22, Low $<$10\,m/s}} \\",
+            r"\midrule",
+            r"System & HW & Mid & Low & p95 & max & max [m] & $\le$0.1 [\%] \\", r"\midrule"]
+    for lab, nm in [("FIX50 (DR twin)", "FIX50, DR twin"), ("FIX1", "FIX1"), ("ETSI CAM (DR twin)", "ETSI CAM, DR twin"),
+                    ("B only (MD trigger)", "B only"), ("A+C", "A+C"), ("A+B+C (proposed)", "A+B+C"),
+                    ("A+Br+C", "A+B$_r$+C"), ("A+C+L", "A+C+L"),
+                    ("ETSI CAM (DR twin) [real]", "ETSI, DR (realistic)"),
+                    ("A+C+L+R [real]", "\\textbf{ETAT-DT} (realistic)")]:
+        g = cls[cls.label == lab].set_index("scenario")
+        p = pooled.loc[lab]
+        rates = " & ".join(f"{g.loc[s].msgs_per_s:.2f}" for s in ("real_hw", "real_mid", "real_low"))
+        rows.append(f"{nm} & {rates} & {p.online_p95:.3f} & {p.online_max:.3f} & {p.offline_max:.3f} & "
+                    f"{pct(p.offline_within_0p1, 3)} \\\\")
+    un = R("R18_urban_tracks").set_index("site")
+    rows += [r"\midrule",
+             r"\multicolumn{8}{@{}l}{\emph{(b) NGSIM urban arterials, " + f"{int(un.n.sum())}" + r" vehicle tracks (Peachtree " + f"{int(un.loc['ngsim_peachtree'].n)}" + r", Lankershim " + f"{int(un.loc['ngsim_lankershim'].n)}" + r"); no steering signal, so no B}} \\",
+             r"\midrule",
+             r"System & Peach. & Lank. & Both & p95 & max & max [m] & $\le$0.1 [\%] \\", r"\midrule"]
+    for lab, nm in [("FIX50 (DR twin)", "FIX50, DR twin"), ("FIX1", "FIX1"), ("ETSI CAM (DR twin)", "ETSI CAM, DR twin"),
+                    ("Send-on-delta 0.1 m", "Send-on-delta"), ("A+C", "A+C"), ("A+C+L", "A+C+L"),
+                    ("ETSI CAM (DR twin) [real]", "ETSI, DR (realistic)"),
+                    ("A+C+L+R [real]", "\\textbf{ETAT-DT} (realistic)")]:
+        g = u[u.label == lab].set_index("site")
+        o = g.loc["overall"]
+        rows.append(f"{nm} & {g.loc['ngsim_peachtree'].msgs_per_s:.2f} & {g.loc['ngsim_lankershim'].msgs_per_s:.2f} & "
+                    f"{o.msgs_per_s:.2f} & {o.online_p95:.3f} & {o.online_max:.3f} & {o.offline_max:.3f} & "
+                    f"{pct(o.offline_within_0p1, 3)} \\\\")
+    rows += [r"\midrule",
+             r"\multicolumn{8}{@{}l}{\emph{(c) Replay of measured LTE uplink/downlink traces recorded while driving, on the comma2k19 segments; live p95/max [m]}} \\",
+             r"\midrule",
+             r"System & msg/s & B/s & Verizon & T-Mobile & AT\&T & max [m] & $\le$0.1 [\%] \\", r"\midrule"]
+    for s, nm in [("FIX50 (DR twin)", "FIX50, DR twin"), ("ETSI CAM (DR twin)", "ETSI CAM, DR twin"), ("A+C", "A+C"),
+                  ("A+C+L", "A+C+L"), ("A+C+L+R", "A+C+L+R"), ("A+C+L+Rb", "\\textbf{A+C+L+R$_b$}")]:
+        g = tr[tr.sys == s].set_index("profile")
+        if g.empty:
+            continue
+        cells = " & ".join(f"{g.loc[op].online_p95:.2f}/{g.loc[op].online_max:.2f}" for op in ("Verizon", "TMobile", "ATT"))
+        rows.append(f"{nm} & {g.msgs_per_s.mean():.2f} & {g.total_wire_Bps.mean():.0f} & {cells} & "
+                    f"{g.worst_rec.max():.3f} & {pct(g.offline_within_0p1.min(), 3)} \\\\")
+    return r"""\begin{table*}[!t]
+\centering
+\caption{Real driving data and measured channels. Live: real-time twin error [m]; Recon.: reconstructed trajectory. (a),(b): rows marked ``realistic'' use the burst-loss/handover channel model, the others the i.i.d.\ LTE-like model with 1\% loss; max = mean of per-trajectory maxima, $\le$0.1 = mean per-trajectory share of reconstructed points within 0.1\,m. (c): channel replayed from measured traces (15\,ms base delay + waiting for the next recorded delivery opportunity, unbounded queue, no added loss); msg/s and on-wire B/s (uplink + ACKs) are means over the three traces; Recon.\ max is the single worst point and $\le$0.1 the lowest of the three traces' mean shares; R$_b$: R with exponential backoff of the ACK timeout. All values measured.}
+\label{tab:real}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{msg/s} & \multicolumn{2}{c}{Live [m]} & \multicolumn{2}{c}{Recon.} \\
+\midrule
+""" + "\n".join(rows) + r"""
+\bottomrule
+\end{tabular}
+\end{table*}"""
 
 def network2_table():
     n = R("R4_network2_ci").set_index(["profile", "sys"])
@@ -642,18 +704,19 @@ Strategy & msg/s & B/s & Live p95 [m] & Live max [m] & Recon.\ RMSE [m] & msg/s 
 \end{table*}"""
 
 
-def tests_text():
+def tests_text(drive=True):
     d = R("R5_network2_tests")
     d = d[d.profile == "real"].set_index(["other", "metric"])
     m = R("R2_main_tests").set_index(["other", "metric"])
-    rl = R("R9_real_tests").set_index(["other", "metric"])
+    rl = R("R12_real_drive_tests_iid" if drive else "R9_real_tests").set_index(["other", "metric"])
+    unit, units = ("drive", "drives") if drive else ("segment", "segments")
     fmt = lambda p: "$p<10^{-4}$" if p < 1e-4 else f"$p={p:.3f}$"
     return (f"Across the 31 trajectories, A+C+L+R has a lower live maximum than A+C under the realistic channel in "
             f"{pct(d.loc[('A+C', 'online_max')].ref_better_frac, 0)}\\% of trajectories (Holm-corrected {fmt(d.loc[('A+C', 'online_max')].p_holm)}), "
             f"and fewer messages than ETSI CAM in all of them ({fmt(d.loc[('ETSI CAM (DR twin)', 'msgs_per_s')].p_holm)}); "
             f"its worst case is not significantly different from ETSI CAM with a DR twin ({fmt(d.loc[('ETSI CAM (DR twin)', 'online_max')].p_holm)}), "
-            f"while its p95 is higher in every trajectory. On the {int(rl.loc[('ETSI CAM (DR twin)', 'msgs_per_s')].n)} real segments, "
-            f"A+C+L sends fewer messages than ETSI CAM in {pct(rl.loc[('ETSI CAM (DR twin)', 'msgs_per_s')].ref_better_frac, 0)}\\% of segments "
+            f"while its p95 is higher in every trajectory. On the {int(rl.loc[('ETSI CAM (DR twin)', 'msgs_per_s')].n)} real {units}{' (per-drive means)' if drive else ''}, "
+            f"A+C+L sends fewer messages than ETSI CAM in {pct(rl.loc[('ETSI CAM (DR twin)', 'msgs_per_s')].ref_better_frac, 0)}\\% of {units} "
             f"({fmt(rl.loc[('ETSI CAM (DR twin)', 'msgs_per_s')].p_holm)}) and fewer than A+B+C in "
             f"{pct(rl.loc[('A+B+C (proposed)', 'msgs_per_s')].ref_better_frac, 0)}\\% ({fmt(rl.loc[('A+B+C (proposed)', 'msgs_per_s')].p_holm)}).")
 
@@ -662,30 +725,45 @@ def main():
     src = open(os.path.join(HERE, "main.tex"), encoding="utf8").read()
     K = nums()
     K["rs_one_plus"] = str(int(K["rs_n"]) + 1)
+    K1 = dict(K)   # numbers exactly as in the first response (R1); the manuscript uses the R2 overrides below
+    # second revision (R2): drive-level CIs replace segment-level ones in the manuscript; new sections and counts
+    import r2_text
+    K.update(r2_text.make(TAB)); K.update(r2_text.run_counts(RES)); K.update(r2_text.urban_keys(TAB))
     for k, v in K.items():
         src = src.replace("@@" + k + "@@", v)
     r1 = os.path.join(HERE, "R1_template.tex")
     if os.path.exists(r1):   # response to reviewer 1, filled from the same numbers
         s = open(r1, encoding="utf8").read()
-        for k, v in K.items():
+        for k, v in K1.items():
             s = s.replace("@@" + k + "@@", v)
-        s = s.replace("@@TESTS@@", tests_text())
+        s = s.replace("@@TESTS@@", tests_text(drive=False))
         assert "@@" not in s, [x for x in s.split("@@")[1::2]]
         open(os.path.join(HERE, "R1_filled.tex"), "w", encoding="utf8", newline="\n").write(s)
+    r2 = os.path.join(HERE, "R2_template.tex")
+    r2_extra = {"@@TRACETEXT@@": r2_text.trace_text(TAB), "@@URBANTEXT@@": r2_text.urban_text(TAB),
+                "@@SENSTEXT@@": r2_text.sens_text(TAB)}
     net_txt, lossmax = network()
     rep = {"@@REPRO@@": repro(), "@@MAINTABLE@@": main_table(), "@@SCENTABLE@@": scen_table(),
            "@@CAUSES@@": causes(), "@@PARETO@@": pareto(), "@@DTHETA@@": dtheta(), "@@ABLATION@@": ablation(),
            "@@NETWORK@@": net_txt, "@@LOSSMAX@@": lossmax, "@@CLOUD@@": cloud(), "@@RUNTIME@@": runtime(),
-           "@@REALTABLE@@": real_table(), "@@NET2TABLE@@": network2_table(), "@@RATETABLE@@": rate_table(),
+           "@@REALTABLE@@": validation_table(), "@@NET2TABLE@@": network2_table(), "@@RATETABLE@@": rate_table(),
            "@@TESTS@@": tests_text(), "@@FIG1@@": fig1(), "@@REPROTABLE@@": repro_table(),
            "@@STRATTABLE@@": strategies_table(), "@@REPROTEXT@@": repro().split("\\begin{table}")[0].strip()
            .replace("Table~\\ref{tab:repro} lists the order-5 complete models. ", ""),
-           "@@BIB@@": "\n".join(open(b, encoding="utf8").read() for b in BIB.split(","))}
+           "@@BIB@@": "\n".join(open(b, encoding="utf8").read() for b in BIB.split(",")), **r2_extra}
     rep = {k: v for k, v in rep.items() if k in src}
     for k, v in rep.items():
         assert k in src, k
         src = src.replace(k, v)
-    assert "@@" not in src
+    for k, v in K.items():   # markers that appear inside generated text blocks
+        src = src.replace("@@" + k + "@@", v)
+    assert "@@" not in src, [x for x in src.split("@@")[1::2]][:10]
+    if os.path.exists(r2):   # response to the second review, filled from the same numbers
+        s = open(r2, encoding="utf8").read()
+        for k, v in K.items():
+            s = s.replace("@@" + k + "@@", v)
+        assert "@@" not in s, [x for x in s.split("@@")[1::2]]
+        open(os.path.join(HERE, "R2_filled.tex"), "w", encoding="utf8", newline="\n").write(s)
     open(os.path.join(HERE, "main_filled.tex"), "w", encoding="utf8").write(src)
     print("wrote main_filled.tex", len(src), "chars")
 
