@@ -35,7 +35,7 @@ We thank the reviewer for a careful and constructive review. We addressed every 
 \item Per-trajectory statistics: bootstrap confidence intervals and paired Wilcoxon tests with Holm correction (Section~IV-D and throughout).
 \item Separate reporting of message rate, payload and on-wire bytes; clarified cloud-cost wording; 14 new verified references.
 \item A table defining every protocol component letter (Table~II), a related-work comparison table (Table~I), a table setting the base paper's results against our reproduction (Table~III), and a summary of our strategies that identifies the best one, A+C+L+R (Section~VI-A, Table~IV).
-\item A correction we found ourselves while revising: the “max” columns are means of per-trajectory maxima. This was already the convention in the first version but was not stated; we now state it and report the single worst errors separately.
+\item A correction we found ourselves while revising: the ``max'' columns are means of per-trajectory maxima. This was already the convention in the first version but was not stated; we now state it and report the single worst errors separately.
 \end{itemize}
 
 % -----------------------------------------------------------------------------------------
@@ -48,14 +48,14 @@ We thank the reviewer for a careful and constructive review. We addressed every 
 \quoted{Event-triggered estimation, dead reckoning, and send-on-delta are established concepts. The claimed novelty rests mainly on their integration for vehicular digital twins. The literature gap is not yet sufficiently established; the authors explicitly leave a systematic search of edge--cloud twin literature for future work.}
 \reply We agree that the building blocks are established, and the revised manuscript now says so explicitly: the contribution is their integration and evaluation for cellular vehicle twins, not a new estimation principle (Section~I, Contributions; Section~VII). To establish the gap, we searched Crossref and the web for digital-twin synchronization, vehicular message-generation rules and event-triggered estimation, and added 14 verified journal references (all with DOIs), including recent work on delay-aware twin synchronization (Li \emph{et al.}, IEEE TVT 2025), synchronization metrics from age of information to age of digital twin (Loubany \emph{et al.}, IEEE Access 2025), adaptive vehicular twins (Zhang \emph{et al.}, IEEE TII 2022), real CAM generation measurements (Bauder \emph{et al.}, IEEE Access 2023), generation rules for collective-perception and VRU messages (Thandavarayan \emph{et al.}, IEEE TVT 2020; Lara \emph{et al.}, Sensors 2021), event-triggered platooning (Dolk \emph{et al.}, IEEE T-ITS 2017) and set-valued event-based estimation (Shi \emph{et al.}, IEEE TAC 2015). Section~II-D now states the gap against these works.
 
-\textbf{Partly addressed.} Our search is targeted rather than a formal systematic review (no PRISMA protocol), and we say so in Section~II-D: “We do not claim this search is exhaustive.” A full systematic review was beyond the time available for this revision.
+\textbf{Partly addressed.} Our search is targeted rather than a formal systematic review (no PRISMA protocol), and we say so in Section~II-D: ``We do not claim this search is exhaustive.'' A full systematic review was beyond the time available for this revision.
 
 % -----------------------------------------------------------------------------------------
 \comment{3}{Central claim: live vs.\ reconstructed fidelity}
 \quoted{The 0.1\,m bound holds only on an ideal zero-delay, loss-free link. [\dots] the paper demonstrates strong reconstructed-trajectory fidelity, but does not yet establish reliable real-time twin fidelity under realistic networks. The distinction must be emphasized throughout the title, abstract, and conclusions.}
 \reply We agree and made two kinds of changes.
 
-\emph{Framing.} The title now ends “\dots with Bounded Trajectory-Reconstruction Error”; we kept the approved title as its prefix because it is the project's registered title. The abstract, the introduction (new paragraph defining the two targets), the discussion and the conclusion all state that the bound holds for the reconstructed trajectory and for the live twin only on an ideal link.
+\emph{Framing.} The title now ends ``\dots with Bounded Trajectory-Reconstruction Error''; we kept the approved title as its prefix because it is the project's registered title. The abstract, the introduction (new paragraph defining the two targets), the discussion and the conclusion all state that the bound holds for the reconstructed trajectory and for the live twin only on an ideal link.
 
 \emph{Method.} We implemented and evaluated two extensions aimed at the live twin (Section~III-C/D). L also triggers when the edge's own extrapolation and the cloud's prediction disagree by more than $\varepsilon$ one expected delay ahead (80\,ms). R has the cloud acknowledge each message and the edge re-send after 250\,ms without an ACK; ACK bytes are counted. On the i.i.d.\ 1\% channel, A+C+L+R lowers the mean per-trajectory live maximum from 0.457\,m (A+C) to 0.140\,m [95\% CI 0.130--0.150], at 1.09 msg/s and 61\,B/s of downlink ACKs; at 10\% loss from 1.67 to 0.236\,m. On an ideal link L lowers the maximum from 0.0998 to 0.087\,m.
 
@@ -80,7 +80,7 @@ We thank the reviewer for a careful and constructive review. We addressed every 
 \quoted{The LTE-like delay and packet-loss profiles are assumed and independently sampled. Real cellular conditions include burst loss, handovers, congestion, and correlated delay.}
 \reply We added three channel models (Section~IV-B): Gilbert--Elliott burst loss (bad state of mean 0.3\,s dropping every packet, 1\% and 5\% of time), log-delay with a slowly varying Ornstein--Uhlenbeck component (2\,s time constant) for congestion, and Poisson handovers (mean interval 40\,s) with 50--500\,ms interruptions; ACKs use independent draws of the same models. Section~VI-H compares seven systems under four profiles, and Table~IV lists them under the realistic profile. Burst loss is the hardest case: under GE~5\% the mean per-trajectory live maximum of A+C+L+R is 0.59\,m.
 
-\textbf{Not addressed, with reason.} As the reviewer notes, simulation is not validation on a real cellular link. We had no access to a cellular testbed or measured per-packet traces for this revision; the manuscript now calls all channel models “stated assumptions used for sensitivity analysis” and lists real-link validation as the first item of future work.
+\textbf{Not addressed, with reason.} As the reviewer notes, simulation is not validation on a real cellular link. We had no access to a cellular testbed or measured per-packet traces for this revision; the manuscript now calls all channel models ``stated assumptions used for sensitivity analysis'' and lists real-link validation as the first item of future work.
 
 % -----------------------------------------------------------------------------------------
 \comment{7}{Component B is a change trigger, not a derivative trigger}
@@ -100,7 +100,7 @@ We thank the reviewer for a careful and constructive review. We addressed every 
 % -----------------------------------------------------------------------------------------
 \comment{10}{Cloud-cost claims}
 \quoted{The cloud benchmark is a single-process Python microbenchmark on a laptop, and fleet CPU estimates are linear extrapolations. These results should be presented as indicative relative costs.}
-\reply Agreed. The subsection is now titled “Cloud cost (indicative)”, the text calls the fleet figures linear extrapolations of single-process measurements, and the limitations section states that they are indicative relative costs, not a demonstration of production capacity.
+\reply Agreed. The subsection is now titled ``Cloud cost (indicative)'', the text calls the fleet figures linear extrapolations of single-process measurements, and the limitations section states that they are indicative relative costs, not a demonstration of production capacity.
 
 % -----------------------------------------------------------------------------------------
 \comment{11}{Reproducibility}

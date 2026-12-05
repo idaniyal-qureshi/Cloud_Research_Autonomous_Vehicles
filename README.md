@@ -1,7 +1,7 @@
 # ETAT-DT: Event-Triggered Adaptive Telemetry for Edge–Cloud Autonomous-Driving Digital Twins
 
 Code, raw results and paper sources for the research article
-*"Event-Triggered Adaptive Telemetry Protocol for Cellular Bandwidth Optimization in Edge-Cloud Autonomous Driving Digital Twins"*
+*"An Event-Triggered Telemetry Framework for Cellular Bandwidth Optimization in Autonomous-Driving Digital Twins"*
 (Daniyal Qureshi, 23I-0645, FAST-NUCES, Cloud Computing, Fall 2026, Group 09).
 
 The vehicle (edge) runs the same CTRA dead-reckoning predictor as the cloud digital twin and transmits a 28-byte state

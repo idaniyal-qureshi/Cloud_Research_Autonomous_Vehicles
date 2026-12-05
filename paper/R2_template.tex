@@ -18,8 +18,8 @@
 
 \begin{center}
 {\Large\bfseries Response to the Second Review (R2)}\\[4pt]
-\emph{Event-Triggered Adaptive Telemetry Protocol for Cellular Bandwidth Optimization in Edge-Cloud Autonomous Driving Digital Twins}\\[2pt]
-Daniyal Qureshi, Basharat Hussain, Muhammad Islam\\[2pt]
+\emph{An Event-Triggered Telemetry Framework for Cellular Bandwidth Optimization in Autonomous-Driving Digital Twins}\\[2pt]
+Daniyal Qureshi, Basharat Hussain, Muhammad Khalil Afzal, Farhan Aadil\\[2pt]
 Recommendation received: Major Revision
 \end{center}
 
@@ -28,7 +28,7 @@ We thank the reviewer for a precise review. We addressed every comment. Where th
 \textbf{Summary of the main changes.}
 \begin{itemize}[leftmargin=*,itemsep=1pt]
 \item \emph{Drive-level statistics} for all real comma2k19 results: cluster bootstrap over the 21 drives and paired tests on drive means (M1). One earlier segment-level difference does not survive and is no longer claimed.
-\item \emph{Proposition~1}: a formal statement, with assumptions and proof, of the only guarantee (live twin, ideal link). Every other accuracy figure is labelled empirical, and the title is reverted to the approved title without ``bounded error'' (M2, m3).
+\item \emph{Proposition~1}: a formal statement, with assumptions and proof, of the only guarantee (live twin, ideal link). Every other accuracy figure is labelled empirical, and the title no longer claims ``bounded error'' (M2, m3).
 \item \emph{Replay of measured LTE traces} recorded while driving on three US networks, uplink and downlink, on all comma2k19 segments: @@n_trace@@ runs (M3). Claims about operational cellular performance are restricted accordingly.
 \item \emph{Urban data}: @@u_n@@ real vehicle tracks from the two NGSIM urban arterials (Peachtree St., Atlanta; Lankershim Blvd., Los Angeles), @@u_min@@ minutes in total, @@n_urban@@ runs (M4).
 \item \emph{Message handling} specified (out-of-order, late, duplicated, retransmitted messages) and checked by a new test. The test found a defect in the deployable cloud service, now fixed; no reported result changes (M5).
@@ -56,7 +56,7 @@ We thank the reviewer for a precise review. We addressed every comment. Where th
 \item \emph{Proposition~1} (Methodology, trigger A) states the only guarantee formally. Assume (i) no loss and zero delay, (ii) the same predictor and the same quantized message on both sides, and (iii) error measured at the 50\,Hz samples against the vehicle's own state estimate. Then the live twin's error is at most $\varepsilon$ at every non-transmitted sample and at most the quantization error at every transmitted one. A short proof follows.
 \item The text after the proposition lists what it does \emph{not} cover: inter-sample instants, error against the true position, delayed or lost messages, and the reconstructed trajectory. The Hermite curve differs from the predictor, so reconstruction accuracy is not guaranteed even on an ideal link.
 \item All other figures are called empirical. For the reconstruction we report the share of points within 0.1\,m and the worst point, not a bound. Under the realistic channel, @@rs_pooled_in@@\% of the reconstructed points of the real segments are within 0.1\,m, and @@rs_nviol@@ segments contain points above it (worst @@rs_glob_rec@@\,m). The threshold sweep shows reconstructed points up to @@sens_worst_rec@@\,m when the ACK timeout is 0.4\,s or longer.
-\item The title is reverted to the approved title, without ``Bounded Trajectory-Reconstruction Error''. The abstract, contributions, results summary, discussion and conclusion were reworded accordingly.
+\item The title is now ``An Event-Triggered Telemetry Framework for Cellular Bandwidth Optimization in Autonomous-Driving Digital Twins'', without ``Bounded Trajectory-Reconstruction Error''. The abstract, contributions, results summary, discussion and conclusion were reworded accordingly.
 \end{itemize}
 
 % -----------------------------------------------------------------------------------------
