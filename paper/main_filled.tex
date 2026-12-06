@@ -235,7 +235,7 @@ B$_r$ & Rate trigger (Sec.~\ref{sec:compB}) & Send when steering rate or jerk ex
 \end{table}
 
 \subsection{Problem definition}
-Table~\ref{tab:components} lists the components; ETAT-DT is A+C+L+R.
+Fig.~\ref{fig:arch} shows the ETAT-DT architecture and Table~\ref{tab:components} lists its components; ETAT-DT is A+C+L+R.
 The vehicle's onboard state estimate $s_k=(x_k,y_k,\psi_k,v_k,a_k,\omega_k,\delta_k)$---position $p_k=(x_k,y_k)$, heading, speed, longitudinal acceleration, yaw rate and steering-wheel angle---is available at $t_k=k\Delta t$, $\Delta t=20$\,ms. The edge chooses the samples $\mathcal{T}$ it transmits; the cloud forms an estimate $\hat p(t)$ from the messages it has received. The goal is
 \begin{equation}
 \min_{\mathcal{T}} |\mathcal{T}| \quad \text{s.t.}\quad \|p_k-\hat p(t_k)\|\le\varepsilon\ \ \forall k,
