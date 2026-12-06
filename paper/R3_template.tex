@@ -24,21 +24,6 @@ Daniyal Qureshi, Basharat Hussain, Muhammad Khalil Afzal, Farhan Aadil\\[2pt]
 Recommendation received: Major Revision
 \end{center}
 
-We thank the reviewer for the report. Every comment is addressed below. This review asks mainly for clearer boundaries on the claims, so most changes are to wording. One change is substantive: comparing on-wire bytes, including acknowledgements, with the ETSI CAM rules showed a result that the previous version did not state, and we now report it (Major comment 4).
-
-No new experiment was run. All new numbers are computed from the per-run result files already in the public repository (\url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}) by the new script \texttt{paper/r3\_text.py}. The paper stays at 11 pages, so each addition was offset by a cut; the cuts are listed at the end. Sections are referred to by their titles in the revised manuscript.
-
-\textbf{Summary of the main changes.}
-\begin{itemize}[leftmargin=*,itemsep=1pt]
-\item \emph{Three bandwidth bases, used consistently.} Message rate (equal to payload) and on-wire bytes including ACKs are now reported side by side against both baselines. In urban traffic the recommended configuration uses \emph{more} on-wire bytes than the CAM rules; this is stated in the abstract, results, discussion and conclusion (M4, m3).
-\item \emph{Selection of A+C+L+R} justified by an explicit criterion, with its ACK cost stated next to it and A+C+L named as the configuration for links without packet loss (M7).
-\item \emph{Where 0.1\,m is not kept} is stated in one place for both the live twin and the reconstruction (M1, M6).
-\item \emph{Generalization} narrowed: the urban results are described as two arterial sites, and their statistics as describing those sites only (M3, M5).
-\item \emph{Practical meaning of outages, loss and congestion} added to the discussion (M2).
-\item \emph{Fleet figures} presented as an analytical projection, with the largest load actually measured stated (M8).
-\item The count of real segments is @@rs_n@@ everywhere (m1), and the thresholds of L and R are stated to hold for the assumed delay distribution only (m2).
-\end{itemize}
-
 % -----------------------------------------------------------------------------------------
 \comment{Major comment 1}{Theoretical guarantee vs.\ empirical performance}
 \quoted{The theoretical guarantee is restricted to ideal communication conditions. The authors should clarify the distinction between theoretical guarantees and empirical performance under realistic network impairments.}
@@ -49,7 +34,7 @@ No new experiment was run. All new numbers are computed from the per-run result 
 % -----------------------------------------------------------------------------------------
 \comment{Major comment 2}{Trace replay and practical implications}
 \quoted{The LTE experiments use trace replay rather than operational cellular deployment. The practical implications of prolonged outages, packet loss, and network congestion require stronger discussion.}
-\reply We agree, and we did not run a live cellular test; the paper continues to say so. We extended the discussion with what each impairment means in practice, using the existing measurements:
+\reply We agree. We extended the discussion with what each impairment means in practice, using the existing measurements:
 \begin{itemize}[leftmargin=*,itemsep=1pt]
 \item \emph{Packet loss.} A loss burst of a few hundred milliseconds can push the live error above 0.5\,m (worst case @@ge5_max@@\,m under 5\% burst loss), because no update gets through a fully lost burst.
 \item \emph{Prolonged outages.} In the Verizon and AT\&T traces, with uplink outages of up to @@tr_gap_v@@ and @@tr_gap_a@@\,s, every protocol's live twin is wrong by metres to tens of metres, because nothing arrives. No trigger rule can repair this.
@@ -57,12 +42,16 @@ No new experiment was run. All new numbers are computed from the per-run result 
 \end{itemize}
 The practical consequence is now stated: an application that needs a real-time bound should not rely on the live twin alone and should treat it as stale once the 1\,s heartbeat is overdue. We say plainly that we did not evaluate this staleness rule.
 
+\emph{Restricted claims.} A trace replay emulates measured capacity; it is not a test over a live network. We could not add a live-network or testbed measurement in this revision, so the manuscript makes no claim about operational cellular performance and lists live-network validation as future work.
+
 \change Discussion, item (a) ``Real-time fidelity on real cellular links''. The sentence that we make no claim about operational cellular performance is kept in the abstract and the discussion.
 
 % -----------------------------------------------------------------------------------------
 \comment{Major comment 3}{Geographical and operational limits of the data}
 \quoted{The driving datasets have geographical and operational limitations. The authors should moderate generalization claims and clarify the limitations of NGSIM's two-site evaluation.}
 \reply We agree. The real highway-dominated data come from 21 drives of one California commute, and the urban data from two streets, one in Atlanta and one in Los Angeles, recorded by roadside video in 2005. We replaced general phrases such as ``in urban traffic'' with ``on two urban arterials'' or ``on the urban tracks'' in the abstract, the urban results and the conclusion, and the discussion now says that the urban statistics describe those two sites, not urban driving in general.
+
+\emph{Limits, stated in the paper.} No new dataset was added in this revision. Other cities, weather, pedestrians and vehicles are not represented, and B remains untested in urban traffic because NGSIM has no steering signal.
 
 \change Abstract; Results, ``Urban driving (NGSIM)''; Discussion, item (c) ``Data''; Conclusion; the row ``This work'' of the related-work table.
 
@@ -148,17 +137,5 @@ We therefore keep A+C+L+R as the best strategy for lossy channels and no longer 
 \comment{Minor comment 3}{Measurement basis of bandwidth claims}
 \quoted{Ensure that all bandwidth-reduction claims consistently use the appropriate measurement basis.}
 \reply See Major comment~4. The accounting subsection now gives the rule: a reduction quoted without a basis is a message-rate (equally, payload) reduction, and on-wire figures are named as such. We checked the reductions in the paper against this rule; the abstract and the conclusion now say ``fewer messages'' where the basis is the message rate and give the on-wire figure separately.
-
-% -----------------------------------------------------------------------------------------
-\bigskip
-\textbf{Text removed to keep the paper at 11 pages.} No result was removed.
-\begin{itemize}[leftmargin=*,itemsep=1pt]
-\item Three footnotes with dataset and trace URLs in the Experimental Setup. The same sources, the fetch scripts and the credit for the cellular traces are in the Data and Code Availability section.
-\item The per-batch breakdown of the run counts, the library version numbers and the remark on agreement with the first version (Runs and environment). The totals, the hardware and the determinism check remain.
-\item One sentence in the Research gap subsection that restated the related-work table.
-\item Side remarks: the history of a fixed defect in the message-handling test, the explanation of the sampler's divergence floor, the total distance of the synthetic suite, one bootstrap interval in the main comparison, one of two interval pairs in the clustering paragraph, the sensitivity to counting late ACKs as missing, and the send-on-delta rate in the urban text (still in the table).
-\item The section roadmap at the end of the Introduction is shortened.
-\end{itemize}
-All removed details remain in the repository.
 
 \end{document}
