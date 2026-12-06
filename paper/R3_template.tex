@@ -1,0 +1,164 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{amsmath}
+\definecolor{rev}{HTML}{3D4B8C}
+\newcommand{\comment}[2]{\par\medskip\noindent\colorbox{rev!8}{\parbox{\dimexpr\linewidth-2\fboxsep}{\textbf{#1 --- #2}\\[2pt]}}\par}
+\newcommand{\quoted}[1]{{\color{rev}\itshape #1}\par\smallskip}
+\newcommand{\reply}{\noindent\textbf{Response.} }
+\newcommand{\change}{\noindent\textbf{Changes in the manuscript.} }
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Response to the Third Review (R3)}\\[4pt]
+\emph{An Event-Triggered Telemetry Framework for Cellular Bandwidth Optimization in Autonomous-Driving Digital Twins}\\[2pt]
+Daniyal Qureshi, Basharat Hussain, Muhammad Khalil Afzal, Farhan Aadil\\[2pt]
+Recommendation received: Major Revision
+\end{center}
+
+We thank the reviewer for the report. Every comment is addressed below. This review asks mainly for clearer boundaries on the claims, so most changes are to wording. One change is substantive: comparing on-wire bytes, including acknowledgements, with the ETSI CAM rules showed a result that the previous version did not state, and we now report it (Major comment 4).
+
+No new experiment was run. All new numbers are computed from the per-run result files already in the public repository (\url{https://github.com/idaniyal-qureshi/Cloud_Research_Autonomous_Vehicles}) by the new script \texttt{paper/r3\_text.py}. The paper stays at 11 pages, so each addition was offset by a cut; the cuts are listed at the end. Sections are referred to by their titles in the revised manuscript.
+
+\textbf{Summary of the main changes.}
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \emph{Three bandwidth bases, used consistently.} Message rate (equal to payload) and on-wire bytes including ACKs are now reported side by side against both baselines. In urban traffic the recommended configuration uses \emph{more} on-wire bytes than the CAM rules; this is stated in the abstract, results, discussion and conclusion (M4, m3).
+\item \emph{Selection of A+C+L+R} justified by an explicit criterion, with its ACK cost stated next to it and A+C+L named as the configuration for links without packet loss (M7).
+\item \emph{Where 0.1\,m is not kept} is stated in one place for both the live twin and the reconstruction (M1, M6).
+\item \emph{Generalization} narrowed: the urban results are described as two arterial sites, and their statistics as describing those sites only (M3, M5).
+\item \emph{Practical meaning of outages, loss and congestion} added to the discussion (M2).
+\item \emph{Fleet figures} presented as an analytical projection, with the largest load actually measured stated (M8).
+\item The count of real segments is @@rs_n@@ everywhere (m1), and the thresholds of L and R are stated to hold for the assumed delay distribution only (m2).
+\end{itemize}
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 1}{Theoretical guarantee vs.\ empirical performance}
+\quoted{The theoretical guarantee is restricted to ideal communication conditions. The authors should clarify the distinction between theoretical guarantees and empirical performance under realistic network impairments.}
+\reply We agree that this distinction must be impossible to miss. The paper has one guarantee, Proposition~1: on a link without loss or delay, the live twin's error is at most $\varepsilon=0.1$\,m at the sampling instants. Everything else is measured. The revised text now also states, where the recommended strategy is introduced, what the measurements show under impairments: the live twin's worst case exceeds 0.1\,m on every non-ideal channel we tested. Under the realistic channel model its mean per-trajectory maximum is @@real_max@@\,m on the synthetic set and @@rs_max@@\,m on the real segments, and the single worst live errors are @@vr_glob_live@@ and @@rs_glob_live@@\,m.
+
+\change Abstract (``the live twin exceeds 0.1\,m''); Results, ``Summary'' (new closing sentence); Discussion, ``What the results support''. The statement of Proposition~1 and the list of what it does not cover are unchanged.
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 2}{Trace replay and practical implications}
+\quoted{The LTE experiments use trace replay rather than operational cellular deployment. The practical implications of prolonged outages, packet loss, and network congestion require stronger discussion.}
+\reply We agree, and we did not run a live cellular test; the paper continues to say so. We extended the discussion with what each impairment means in practice, using the existing measurements:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \emph{Packet loss.} A loss burst of a few hundred milliseconds can push the live error above 0.5\,m (worst case @@ge5_max@@\,m under 5\% burst loss), because no update gets through a fully lost burst.
+\item \emph{Prolonged outages.} In the Verizon and AT\&T traces, with uplink outages of up to @@tr_gap_v@@ and @@tr_gap_a@@\,s, every protocol's live twin is wrong by metres to tens of metres, because nothing arrives. No trigger rule can repair this.
+\item \emph{Congestion.} Queueing delay adds to the live error and penalizes dense senders most. Our replay uses an unbounded queue; a real queue would drop packets instead.
+\end{itemize}
+The practical consequence is now stated: an application that needs a real-time bound should not rely on the live twin alone and should treat it as stale once the 1\,s heartbeat is overdue. We say plainly that we did not evaluate this staleness rule.
+
+\change Discussion, item (a) ``Real-time fidelity on real cellular links''. The sentence that we make no claim about operational cellular performance is kept in the abstract and the discussion.
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 3}{Geographical and operational limits of the data}
+\quoted{The driving datasets have geographical and operational limitations. The authors should moderate generalization claims and clarify the limitations of NGSIM's two-site evaluation.}
+\reply We agree. The real highway-dominated data come from 21 drives of one California commute, and the urban data from two streets, one in Atlanta and one in Los Angeles, recorded by roadside video in 2005. We replaced general phrases such as ``in urban traffic'' with ``on two urban arterials'' or ``on the urban tracks'' in the abstract, the urban results and the conclusion, and the discussion now says that the urban statistics describe those two sites, not urban driving in general.
+
+\change Abstract; Results, ``Urban driving (NGSIM)''; Discussion, item (c) ``Data''; Conclusion; the row ``This work'' of the related-work table.
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 4}{Message rate, payload and on-wire bandwidth}
+\quoted{The reported communication savings should distinguish message-rate reduction, payload reduction, and total on-wire bandwidth reduction, including ACK overhead.}
+\reply This comment led to the one substantive change. The three quantities were defined in the previous version, but the comparison with the CAM rules was reported by message rate only. All protocols use the same 28-byte record, so payload reduction equals message-rate reduction. On-wire bytes differ, because the recommended configuration receives one 56\,B acknowledgement for each 76\,B message and the CAM rules use none. Table~\ref{tab:wire} gives both bases under the realistic channel model.
+
+\begin{table}[h]
+\centering
+\caption{ETAT-DT (A+C+L+R) against the ETSI CAM rules under the realistic channel model. Fewer messages equals payload reduction; on-wire bytes include headers and downlink ACKs.}
+\label{tab:wire}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Data & Fewer messages & On-wire B/s (ours vs.\ CAM) & On-wire \\
+\midrule
+Synthetic set, 31 trajectories & @@w_syn_msgred@@\% & @@w_syn@@ vs.\ @@w_syn_etsi@@ & @@w_syn_red@@\% less \\
+comma2k19, @@rs_n@@ segments & @@rs_redetsi@@\% & @@w_rs@@ vs.\ @@w_rs_etsi@@ & @@w_rs_red@@\% less \\
+NGSIM, @@u_n@@ urban tracks & @@w_u_msgred@@\% & @@w_u@@ vs.\ @@w_u_etsi@@ & @@w_u_more@@\% \emph{more} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the highway-dominated data the saving in bytes is smaller than in messages but still about half. On the urban tracks the comparison reverses: ETAT-DT sends @@w_u_msgred@@\% fewer messages but @@w_u_more@@\% more on-wire bytes (@@w_u@@\,B/s, 95\% interval [@@w_u_ci@@], against @@w_u_etsi@@), and its on-wire total is lower than the CAM rules' in only @@w_u_frac@@\% of tracks. The reason is that the message-rate saving there is about a third, which the ACKs outweigh. Without acknowledgements (A+C+L) the on-wire saving on the urban tracks is @@u_redetsi@@\%. Against 50\,Hz streaming the on-wire reduction is @@v_wirered@@\%.
+
+We consider this an important correction and report it wherever the saving is summarized. It does not change the selection of A+C+L+R, whose criterion is live error under packet loss (Major comment~7), but it does limit the bandwidth claim.
+
+\change Abstract (new sentence on on-wire bytes); Methodology, ``Wire format and bandwidth accounting'' (rule for unqualified reductions); Results, ``Summary'', ``Real driving data'', ``Urban driving (NGSIM)'' and ``Network robustness''; Discussion, ``What the results support''; Conclusion.
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 5}{Statistical inference from NGSIM}
+\quoted{Statistical inference from NGSIM tracks should be interpreted cautiously because the tracks originate from only two recording sites.}
+\reply We agree. With two sites, the site cannot serve as the unit of analysis, so the intervals and tests treat each vehicle track as a unit, stratified by site. They therefore measure variation between vehicles at those two sites and say nothing about other streets. This was stated once, in the Statistics subsection. It is now repeated where the urban results and their $p$-values are reported and in the discussion.
+
+\change Results, ``Urban driving (NGSIM)'' (``These intervals and tests describe two sites only''); Discussion, item (c).
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 6}{Live-twin accuracy vs.\ reconstructed accuracy}
+\quoted{The manuscript should consistently distinguish live-twin accuracy from reconstructed trajectory accuracy. The 0.1 m threshold is not maintained in all reported scenarios.}
+\reply We agree on both points. The two targets are defined in the Introduction and kept in separate columns of every table. The revised text now states in one place where the threshold is not kept:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \emph{Live twin.} Its worst case exceeds 0.1\,m on every non-ideal channel. Only its 95th percentile stays below 0.1\,m under the modelled channels.
+\item \emph{Reconstructed trajectory.} Under the realistic channel, reconstructed points exceed 0.1\,m in @@rs_nviol@@ of the @@rs_n@@ comma2k19 segments (worst @@rs_glob_rec@@\,m) and in @@u_nviol@@ of the @@u_n@@ NGSIM tracks (worst @@u_worst_rec@@\,m). The shares of points within 0.1\,m are @@rs_pooled_in@@\% and @@u_rec_in@@\%.
+\end{itemize}
+We also removed the phrase ``the reconstruction bound kept'' from the caption of the strategy table, because no bound exists for the reconstruction; it now reads ``every reconstructed synthetic point within 0.1\,m (empirical)''.
+
+\change Results, ``Summary'' (closing sentence); caption of the strategy table; abstract; Discussion (``Almost all, not all, reconstructed points stay within 0.1\,m'').
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 7}{Justification of A+C+L+R}
+\quoted{The selection of A+C+L+R requires clearer justification given the retransmission overhead observed during prolonged outages.}
+\reply We agree that ``best'' needs a stated criterion. A+C+L+R is selected by one criterion: the lowest live error among our strategies on channels that lose packets (mean per-trajectory maximum @@real_max@@\,m under the realistic channel, against @@real_ac_max@@\,m for A+C). The revised text states its costs next to that claim:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item \emph{Bytes.} The ACKs raise the on-wire total to @@w_syn@@\,B/s against @@w_syn_acl@@ for A+C+L.
+\item \emph{Outages.} On the replayed traces, which contain outages but no packet loss, R has nothing to repair. The fixed 250\,ms timeout keeps re-sending during an outage, and A+C+L is as good or better. The text now names A+C+L as the configuration to use on such links.
+\item \emph{Backoff.} Exponential backoff of the timeout removes most of the outage penalty but does not help under burst loss, so no fixed ACK policy is best on every channel. This was already reported and is unchanged.
+\end{itemize}
+We therefore keep A+C+L+R as the best strategy for lossy channels and no longer present it as best without qualification.
+
+\change Results, ``Summary'' (criterion, ACK cost, and the recommendation of A+C+L for links without loss); Discussion, item (b).
+
+% -----------------------------------------------------------------------------------------
+\comment{Major comment 8}{Fleet-scale estimates}
+\quoted{Fleet-scale computational estimates should be presented as analytical projections rather than experimentally demonstrated scalability.}
+\reply We agree. We ran no fleet experiment. The largest load we measured is 20{,}000 datagrams per second on one process on a laptop. The fleet figures multiply the measured per-message costs by a fleet size. The subsection is retitled ``Cloud cost (analytical projection)'', the text states the largest measured load before the projection, and it ends by saying that the projection demonstrates no scalability. We also added the projected monthly volume of the recommended configuration with its ACKs (@@fleet_etat_tb@@\,TB for 10{,}000 vehicles), computed with the same formula as the other rows, so that the projection is consistent with Major comment~4.
+
+\change Results, ``Cloud cost (analytical projection)''; Discussion, item (d).
+
+% -----------------------------------------------------------------------------------------
+\comment{Minor comment 1}{188 fetched vs.\ 187 usable segments}
+\quoted{Correct the inconsistency between 188 fetched and 187 usable comma2k19 segments.}
+\reply Corrected. We fetched 188 segments and one was skipped for a pose gap, so every real-data result uses @@rs_n@@ segments from 21 drives. The abstract, the contributions, the related-work table, the discussion and the conclusion said 188; they now say @@rs_n@@. The number 188 remains only in the Data subsection, where it is the number fetched.
+
+% -----------------------------------------------------------------------------------------
+\comment{Minor comment 2}{Applicability of the thresholds}
+\quoted{Clarify the applicability of selected thresholds across different cellular environments.}
+\reply The look-ahead $\ell=80$\,ms and the ACK timeout $T_{\mathrm{ack}}=250$\,ms were derived from the assumed delay distribution. The text now says that they apply to that distribution only and that another cellular environment needs them set from its own delays. The existing sweep on the real segments shows trade-offs, not optima, and adapting the thresholds to the measured round-trip time remains future work.
+
+\change Results, ``Network robustness'' (paragraph ``Thresholds of L and R''); Discussion, item (b).
+
+% -----------------------------------------------------------------------------------------
+\comment{Minor comment 3}{Measurement basis of bandwidth claims}
+\quoted{Ensure that all bandwidth-reduction claims consistently use the appropriate measurement basis.}
+\reply See Major comment~4. The accounting subsection now gives the rule: a reduction quoted without a basis is a message-rate (equally, payload) reduction, and on-wire figures are named as such. We checked the reductions in the paper against this rule; the abstract and the conclusion now say ``fewer messages'' where the basis is the message rate and give the on-wire figure separately.
+
+% -----------------------------------------------------------------------------------------
+\bigskip
+\textbf{Text removed to keep the paper at 11 pages.} No result was removed.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+\item Three footnotes with dataset and trace URLs in the Experimental Setup. The same sources, the fetch scripts and the credit for the cellular traces are in the Data and Code Availability section.
+\item The per-batch breakdown of the run counts, the library version numbers and the remark on agreement with the first version (Runs and environment). The totals, the hardware and the determinism check remain.
+\item One sentence in the Research gap subsection that restated the related-work table.
+\item Side remarks: the history of a fixed defect in the message-handling test, the explanation of the sampler's divergence floor, the total distance of the synthetic suite, one bootstrap interval in the main comparison, one of two interval pairs in the clustering paragraph, the sensitivity to counting late ACKs as missing, and the send-on-delta rate in the urban text (still in the table).
+\item The section roadmap at the end of the Introduction is shortened.
+\end{itemize}
+All removed details remain in the repository.
+
+\end{document}

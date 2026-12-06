@@ -41,7 +41,7 @@ def repro():
     j = sep.loc["joint_from_separate"]
     m1 = s[s.m == 1]; m5 = s[s.m == 5]
     allk = s.KL_mean
-    txt = rf"""Table~\ref{{tab:repro}} lists the order-5 complete models. The structural result of~\cite{{molina2020cam}}, that separate size and interval models lose their correlation and therefore miss the joint distribution, reproduces within 10\%: the joint PDF implied by the separate models has $D_{{KL}}={j.repro_KL:.4f}$ against the paper's {j.paper_KL:.4f}, and a maximum absolute PDF difference of {j.repro_delta_max:.4f} against the paper's $\delta={j.paper_delta:.4f}$. The complete models match the trace PDFs with $D_{{KL}}$ between {allk.min():.1e} and {allk.max():.1e} over all 16 configurations ({s.paper_KL.min():.1e} to {s.paper_KL.max():.1e} in the paper). Ours are smaller because the published PDFs already exclude rare sizes and, with 40--50 symbols and $5\times10^6$ samples, even a perfect sampler diverges by a few $10^{{-6}}$. The same generated CAMs give the traffic the CAM rules imply in practice: {m5.rate.min():.2f}--{m5.rate.max():.2f} CAMs/s with mean sizes of {m5['size'].min():.0f}--{m5['size'].max():.0f}\,B, i.e.\ {m5.bps.min():.0f}--{m5.bps.max():.0f}\,B/s of payload per vehicle, and only {pct(m5.p100.min(),0)}--{pct(m5.p100.max(),0)}\% of intervals at the 100\,ms minimum. We use these figures for the fleet estimate in Section~\ref{{sec:results}}.
+    txt = rf"""Table~\ref{{tab:repro}} lists the order-5 complete models. The structural result of~\cite{{molina2020cam}}, that separate size and interval models lose their correlation and therefore miss the joint distribution, reproduces within 10\%: the joint PDF implied by the separate models has $D_{{KL}}={j.repro_KL:.4f}$ against the paper's {j.paper_KL:.4f}, and a maximum absolute PDF difference of {j.repro_delta_max:.4f} against the paper's $\delta={j.paper_delta:.4f}$. The complete models match the trace PDFs with $D_{{KL}}$ between {allk.min():.1e} and {allk.max():.1e} over all 16 configurations ({s.paper_KL.min():.1e} to {s.paper_KL.max():.1e} in the paper). Ours are smaller because the published PDFs already exclude rare sizes. The same generated CAMs give the traffic the CAM rules imply in practice: {m5.rate.min():.2f}--{m5.rate.max():.2f} CAMs/s with mean sizes of {m5['size'].min():.0f}--{m5['size'].max():.0f}\,B, i.e.\ {m5.bps.min():.0f}--{m5.bps.max():.0f}\,B/s of payload per vehicle, and only {pct(m5.p100.min(),0)}--{pct(m5.p100.max(),0)}\% of intervals at the 100\,ms minimum. We use these figures for the fleet estimate in Section~\ref{{sec:results}}.
 
 \begin{{table}}[!t]
 \centering
@@ -312,9 +312,9 @@ def cloud():
         rows.append(f"{n} & {r.msgs_per_s_vehicle:.2f} & {fleet} & {r.ingest_vcpu:.2f} & "
                     f"{r.wire_MB_per_vehicle_hour:.2f} & {r.fleet_TB_per_month_2h_day:.2f} \\\\")
     f50 = fl.loc["FIX50 (ZOH twin)"]; pr = fl.loc["A+B+C (proposed)"]
-    txt = rf"""We measured the cloud side on a laptop with a single-process Python twin service. Decoding a 28-byte record and updating the twin takes {mi['ingest_us_per_msg']:.1f}\,$\mu$s of CPU per message (100{{,}}000 messages); a live query, i.e.\ CTRA prediction to the current time, takes {mi['query_us']:.1f}\,$\mu$s; and Hermite reconstruction takes about {mi['recon_us_per_vehicle_second'] / 1000:.1f}\,ms per vehicle-second of 50\,Hz trajectory. (These figures span few ticks of the 15.6\,ms Windows timer and are coarse.) In a UDP loopback test at {u['offered_dgram_per_s']:,} datagrams/s offered load, the server received {u['received']:,} of {u['sent']:,} datagrams (loss {100 * u['loss_frac']:.2f}\%) at {u['server_cpu_us_per_msg']:.1f}\,$\mu$s of server CPU per message including socket calls. On the edge, the A+B+C trigger costs {t('T4_main_overall').set_index('label').loc['A+B+C (proposed)'].edge_us_per_tick:.1f}\,$\mu$s per 50\,Hz sample in vectorised Python.
+    txt = rf"""We measured the cloud side on a laptop with a single-process Python twin service. Decoding a 28-byte record and updating the twin takes {mi['ingest_us_per_msg']:.1f}\,$\mu$s of CPU per message (100{{,}}000 messages); a live query, i.e.\ CTRA prediction to the current time, takes {mi['query_us']:.1f}\,$\mu$s; and Hermite reconstruction takes about {mi['recon_us_per_vehicle_second'] / 1000:.1f}\,ms per vehicle-second of 50\,Hz trajectory. (Coarse: few ticks of the 15.6\,ms Windows timer.) In a UDP loopback test at {u['offered_dgram_per_s']:,} datagrams/s offered load, the server received {u['received']:,} of {u['sent']:,} datagrams (loss {100 * u['loss_frac']:.2f}\%) at {u['server_cpu_us_per_msg']:.1f}\,$\mu$s of server CPU per message including socket calls. On the edge, the A+B+C trigger costs {t('T4_main_overall').set_index('label').loc['A+B+C (proposed)'].edge_us_per_tick:.1f}\,$\mu$s per 50\,Hz sample in vectorised Python.
 
-Scaled linearly to 10{{,}}000 vehicles driving two hours a day for 30 days, 50\,Hz means 500{{,}}000 messages/s, {f50.ingest_vcpu:.1f} vCPUs for ingestion and {f50.fleet_TB_per_month_2h_day:.2f}\,TB of uplink per month; A+B+C needs {pr.ingest_vcpu:.2f} vCPUs and {pr.fleet_TB_per_month_2h_day:.2f}\,TB, and CAM-fed twins with real CAM sizes (297--421\,B) would need about ten times A+B+C's bytes. These are linear extrapolations: they ignore batching, contention, storage and replication, assume every vehicle sends at the mean rate of our mostly highway trajectories (urban rates differ, Section~\ref{{sec:urban}}) and evenly in time, and count IP-level bytes only. They indicate relative cost, not production capacity.
+We ran no fleet experiment (largest measured load: the {u['offered_dgram_per_s']:,} datagrams/s above, on one process); what follows is an analytical projection from the per-message costs. For 10{{,}}000 vehicles driving two hours a day for 30 days, 50\,Hz would mean 500{{,}}000 messages/s, {f50.ingest_vcpu:.1f} vCPUs for ingestion and {f50.fleet_TB_per_month_2h_day:.2f}\,TB on the wire per month; A+B+C {pr.ingest_vcpu:.2f} vCPUs and {pr.fleet_TB_per_month_2h_day:.2f}\,TB; A+C+L+R with its ACKs @@fleet_etat_tb@@\,TB; and CAM-fed twins with real CAM sizes (297--421\,B) about ten times A+B+C's bytes. The projection ignores batching, contention, storage and replication, assumes every vehicle sends at the mean rate of our mostly highway trajectories (urban rates differ, Section~\ref{{sec:urban}}) and evenly in time, and counts IP-level bytes only. It indicates relative cost and demonstrates no scalability.
 
 \begin{{table}}[!t]
 \centering
@@ -688,7 +688,7 @@ def strategies_table():
             rows.append("\\midrule")
     return r"""\begin{table*}[!t]
 \centering
-\caption{Strategies implemented in this work compared with the two main baselines, under the realistic channel (burst loss, correlated delay, handovers). Synthetic: 31 trajectories; real: 187 comma2k19 segments. B/s: total on-wire bytes including ACKs; max: mean of per-trajectory maxima. The best strategy is A+C+L+R: the lowest live error among our strategies at about 1.1 messages/s, with the reconstruction bound kept on synthetic data.}
+\caption{Strategies implemented in this work compared with the two main baselines, under the realistic channel (burst loss, correlated delay, handovers). Synthetic: 31 trajectories; real: 187 comma2k19 segments. B/s: total on-wire bytes including ACKs; max: mean of per-trajectory maxima. The best strategy is A+C+L+R: the lowest live error among our strategies at about 1.1 messages/s, with every reconstructed synthetic point within 0.1\,m (empirical).}
 \label{tab:strategies}
 \footnotesize
 \setlength{\tabcolsep}{5pt}
@@ -729,6 +729,8 @@ def main():
     # second revision (R2): drive-level CIs replace segment-level ones in the manuscript; new sections and counts
     import r2_text
     K.update(r2_text.make(TAB)); K.update(r2_text.run_counts(RES)); K.update(r2_text.urban_keys(TAB))
+    import r3_text   # third revision (R3): on-wire byte comparisons including ACKs
+    K.update(r3_text.make(RES, TAB))
     for k, v in K.items():
         src = src.replace("@@" + k + "@@", v)
     r1 = os.path.join(HERE, "R1_template.tex")
@@ -764,6 +766,13 @@ def main():
             s = s.replace("@@" + k + "@@", v)
         assert "@@" not in s, [x for x in s.split("@@")[1::2]]
         open(os.path.join(HERE, "R2_filled.tex"), "w", encoding="utf8", newline="\n").write(s)
+    r3 = os.path.join(HERE, "R3_template.tex")
+    if os.path.exists(r3):   # response to the third review, filled from the same numbers
+        s = open(r3, encoding="utf8").read()
+        for k, v in K.items():
+            s = s.replace("@@" + k + "@@", v)
+        assert "@@" not in s, [x for x in s.split("@@")[1::2]]
+        open(os.path.join(HERE, "R3_filled.tex"), "w", encoding="utf8", newline="\n").write(s)
     open(os.path.join(HERE, "main_filled.tex"), "w", encoding="utf8").write(src)
     print("wrote main_filled.tex", len(src), "chars")
 
